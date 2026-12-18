@@ -17,7 +17,8 @@
   body { background:var(--bg); color:var(--ink); font-family:"Bricolage Grotesque", system-ui, sans-serif;
          display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; }
   .label { color:var(--muted); font-size:1.1rem; margin:0 0 .5rem; }
-  #value { font-weight:800; font-size:clamp(3rem, 16vw, 11rem); line-height:1.05; margin:0; word-break:break-word; max-width:100%; }
+  #value { font-weight:800; font-size:calc(clamp(3rem, 16vw, 11rem) * var(--scale, 1)); line-height:1.05; margin:0; word-break:break-word; max-width:100%; }
+  #pic { display:block; max-width:min(92vw, 900px); max-height:55vh; object-fit:contain; margin:0 auto 1.25rem; border-radius:14px; }
   #value.empty { color:var(--muted); font-weight:400; font-size:clamp(1.5rem, 6vw, 2.5rem); }
   #updated { color:var(--muted); margin-top:1.5rem; font-size:1rem; min-height:1.4em; }
   .dot { display:inline-block; width:.6em; height:.6em; border-radius:50%; background:var(--accent); margin-right:.5em; }
@@ -52,6 +53,7 @@
 
   <div id="board" hidden>
     <p class="label">Now showing</p>
+    <img id="pic" alt="" hidden>
     <h1 id="value" class="empty">Waiting for the first entry</h1>
     <p id="updated" class="off"><span class="dot"></span><span id="status">Connecting</span></p>
   </div>
@@ -74,25 +76,58 @@ const statusEl = document.getElementById("status");
 const loaderEl = document.getElementById("loader");
 const boardEl = document.getElementById("board");
 
+const FONTS = {
+  "Bricolage Grotesque": { w: 800, q: "",          s: 1 },
+  "Pacifico":            { w: 400, q: "",          s: .85 },
+  "Bebas Neue":          { w: 400, q: "",          s: 1.25 },
+  "Playfair Display":    { w: 800, q: ":wght@800", s: .95 },
+  "Press Start 2P":      { w: 400, q: "",          s: .45 },
+  "Orbitron":            { w: 800, q: ":wght@800", s: .8 },
+  "Caveat":              { w: 700, q: ":wght@700", s: 1.2 },
+  "Rubik Mono One":      { w: 400, q: "",          s: .7 },
+  "Abril Fatface":       { w: 400, q: "",          s: .95 },
+  "Lobster":             { w: 400, q: "",          s: .95 },
+  "Special Elite":       { w: 400, q: "",          s: .75 },
+  "Bungee":              { w: 400, q: "",          s: .8 }
+};
+const EMOJI_FALLBACK = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const loadedFonts = new Set(["Bricolage Grotesque"]);
+function applyFont(id) {
+  const f = FONTS[id] || FONTS["Bricolage Grotesque"], name = FONTS[id] ? id : "Bricolage Grotesque";
+  if (!loadedFonts.has(name)) {
+    loadedFonts.add(name);
+    const l = document.createElement("link"); l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=" + name.replace(/ /g, "+") + f.q + "&display=swap";
+    document.head.appendChild(l);
+  }
+  valueEl.style.fontFamily = '"' + name + '",' + EMOJI_FALLBACK;
+  valueEl.style.fontWeight = f.w;
+  valueEl.style.setProperty("--scale", f.s);
+}
+
 function showBoard() { clearInterval(window.msgTimer); loaderEl.hidden = true; boardEl.hidden = false; }
-function render(value, stamp) {
-  if (value) { valueEl.textContent = value; valueEl.classList.remove("empty"); document.title = value; }
-  else { valueEl.textContent = "Waiting for the first entry"; valueEl.classList.add("empty"); }
+function render(value, image, font, stamp) {
+  const pic = document.getElementById("pic");
+  applyFont(font);
+  if (image) { pic.src = image; pic.hidden = false; } else { pic.hidden = true; pic.removeAttribute("src"); }
+  if (value) { valueEl.textContent = value; valueEl.classList.remove("empty"); document.title = value; valueEl.hidden = false; }
+  else if (image) { valueEl.hidden = true; }
+  else { valueEl.textContent = "Waiting for the first entry"; valueEl.classList.add("empty"); valueEl.hidden = false; }
   statusEl.textContent = stamp;
 }
 
 // Show the last value straight away on repeat visits, then refresh it live
 try {
   const cached = JSON.parse(localStorage.getItem("lastValue") || "null");
-  if (cached && cached.value) { render(cached.value, "Checking for updates"); showBoard(); }
+  if (cached && (cached.value || cached.image)) { render(cached.value, cached.image, cached.font, "Checking for updates"); showBoard(); }
 } catch (e) {}
 
 const db = getFirestore(initializeApp(firebaseConfig));
 onSnapshot(doc(db, "display", "current"), (snap) => {
-  const data = snap.data();
-  const t = data && data.updatedAt && data.updatedAt.toDate ? data.updatedAt.toDate() : null;
-  render(data && data.value, data && data.value ? (t ? "Live. Updated " + t.toLocaleString() : "Live") : "Live");
-  try { localStorage.setItem("lastValue", JSON.stringify({ value: data && data.value || "" })); } catch (e) {}
+  const data = snap.data() || {};
+  const t = data.updatedAt && data.updatedAt.toDate ? data.updatedAt.toDate() : null;
+  render(data.value, data.image, data.font, (data.value || data.image) && t ? "Live. Updated " + t.toLocaleString() : "Live");
+  try { localStorage.setItem("lastValue", JSON.stringify({ value: data.value || "", image: data.image || "", font: data.font || "" })); } catch (e) {}
   updatedEl.classList.remove("off");
   showBoard();
 }, () => {
