@@ -18,6 +18,10 @@
          display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; }
   .label { color:var(--muted); font-size:1.1rem; margin:0 0 .5rem; }
   #value { font-weight:800; font-size:calc(clamp(3rem, 16vw, 11rem) * var(--scale, 1)); line-height:1.05; margin:0; word-break:break-word; max-width:100%; }
+  .files { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:1.5rem; }
+  .files a { background:var(--accent); color:#fff; padding:.8rem 1.3rem; border-radius:10px; text-decoration:none; font-weight:700; font-size:1.05rem; word-break:break-word; }
+  @media (prefers-color-scheme: dark) { .files a { color:#06231D; } }
+  .files a:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
   #pic { display:block; max-width:min(92vw, 900px); max-height:55vh; object-fit:contain; margin:0 auto 1.25rem; border-radius:14px; }
   #value.empty { color:var(--muted); font-weight:400; font-size:clamp(1.5rem, 6vw, 2.5rem); }
   #updated { color:var(--muted); margin-top:1.5rem; font-size:1rem; min-height:1.4em; }
@@ -55,6 +59,7 @@
     <p class="label">Now showing</p>
     <img id="pic" alt="" hidden>
     <h1 id="value" class="empty">Waiting for the first entry</h1>
+    <div id="files" class="files"></div>
     <p id="updated" class="off"><span class="dot"></span><span id="status">Connecting</span></p>
   </div>
 
@@ -106,12 +111,31 @@ function applyFont(id) {
 }
 
 function showBoard() { clearInterval(window.msgTimer); loaderEl.hidden = true; boardEl.hidden = false; }
-function render(value, image, font, stamp) {
+let fileUrl = "";
+function setFiles(d) {
+  const box = document.getElementById("files");
+  box.replaceChildren();
+  if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = ""; }
+  const add = (text, href, opts) => { const a = document.createElement("a"); a.textContent = text; a.href = href; Object.assign(a, opts || {}); box.appendChild(a); return a; };
+  if (d.fileData) {
+    fetch(d.fileData).then(r => r.blob()).then((b) => {
+      fileUrl = URL.createObjectURL(b);
+      add("Download " + (d.fileName || "file"), fileUrl, { download: d.fileName || "file" });
+      if (b.type === "application/pdf") add("Open PDF", fileUrl, { target: "_blank", rel: "noopener" });
+    }).catch(() => {});
+  }
+  if (d.fileLink && /^https?:\/\//i.test(d.fileLink)) {
+    let host = ""; try { host = new URL(d.fileLink).hostname; } catch (e) {}
+    add("Open link" + (host ? " (" + host + ")" : ""), d.fileLink, { target: "_blank", rel: "noopener noreferrer" });
+  }
+}
+
+function render(value, image, font, stamp, extra) {
   const pic = document.getElementById("pic");
   applyFont(font);
   if (image) { pic.src = image; pic.hidden = false; } else { pic.hidden = true; pic.removeAttribute("src"); }
   if (value) { valueEl.textContent = value; valueEl.classList.remove("empty"); document.title = value; valueEl.hidden = false; }
-  else if (image) { valueEl.hidden = true; }
+  else if (image || extra) { valueEl.hidden = true; }
   else { valueEl.textContent = "Waiting for the first entry"; valueEl.classList.add("empty"); valueEl.hidden = false; }
   statusEl.textContent = stamp;
 }
@@ -127,7 +151,9 @@ onSnapshot(doc(db, "display", "current"), (snap) => {
   const data = snap.data() || {};
   const t = data.updatedAt && data.updatedAt.toDate ? data.updatedAt.toDate() : null;
   const who = data.updatedByName ? " by " + data.updatedByName : "";
-  render(data.value, data.image, data.font, (data.value || data.image) ? "Live. Updated" + who + (t ? ", " + t.toLocaleString() : "") : "Live");
+  const extra = !!(data.fileData || data.fileLink);
+  render(data.value, data.image, data.font, (data.value || data.image || extra) ? "Live. Updated" + who + (t ? ", " + t.toLocaleString() : "") : "Live", extra);
+  setFiles(data);
   try { localStorage.setItem("lastValue", JSON.stringify({ value: data.value || "", image: data.image || "", font: data.font || "" })); } catch (e) {}
   updatedEl.classList.remove("off");
   showBoard();
