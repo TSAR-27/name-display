@@ -58,6 +58,9 @@
   #loginView { max-width:420px; margin:0 auto; }
   .cardhead { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:1.25rem; }
   .cardhead .current { margin:0; }
+  .who { margin:0 0 .35rem; color:var(--muted); }
+  .who b { color:var(--ink); }
+  .by { color:var(--muted); font-size:.9rem; display:block; margin-top:.2rem; }
   .cardhead .small { width:auto; margin:0; padding:.4rem .9rem; flex:none; }
   .cols { display:grid; grid-template-columns:1fr; gap:24px; }
   @media (min-width: 900px) {
@@ -91,7 +94,10 @@
 
   <section class="card" id="editView" hidden>
     <div class="cardhead">
-      <p class="current">On the website now: <b id="current">nothing yet</b></p>
+      <div>
+        <p class="who">Signed in as <b id="whoami"></b></p>
+        <p class="current">On the website now: <b id="current">nothing yet</b><span class="by" id="by"></span></p>
+      </div>
       <button id="logoutBtn" class="ghost small" type="button">Sign out</button>
     </div>
     <div class="cols">
@@ -215,12 +221,15 @@ onAuthStateChanged(auth, (user) => {
   $("loginView").hidden = !!user;
   $("editView").hidden = !user;
   document.querySelector("main").classList.toggle("wide", !!user);
+  $("whoami").textContent = user ? user.email : "";
   if (user) onSnapshot(ref, (s) => {
     const d = s.data() || {};
     const parts = [];
     if (d.value) parts.push(d.value);
     if (d.image) parts.push("[image]");
     $("current").textContent = parts.length ? parts.join(" + ") : "nothing yet";
+    const when = d.updatedAt && d.updatedAt.toDate ? d.updatedAt.toDate().toLocaleString() : "";
+    $("by").textContent = d.updatedByName ? "Last changed by " + d.updatedByName + (when ? " on " + when : "") : "";
     if (!touched) { img = d.image || ""; font = d.font || FONTS[0].id; showPreview(); updatePreview(); }
   });
 });
@@ -269,7 +278,8 @@ $("removeImg").onclick = () => { img = ""; touched = true; showPreview(); say($(
 async function save(text) {
   $("saveBtn").disabled = true; say($("saveMsg"), "Saving...");
   try {
-    await setDoc(ref, { value: text, image: img, font: font, updatedAt: serverTimestamp() });
+    const email = auth.currentUser.email;
+    await setDoc(ref, { value: text, image: img, font: font, updatedBy: email, updatedByName: email.split("@")[0], updatedAt: serverTimestamp() });
     touched = false;
     say($("saveMsg"), (text || img) ? "Saved. The website is updated." : "Cleared.", "ok");
   } catch (e) { say($("saveMsg"), "Couldn't save. Check your connection and that you signed in with the owner email.", "err"); }
