@@ -6,10 +6,12 @@
 <title>Now showing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#E9EEF2; --ink:#14202B; --muted:#5A6B79; --accent:#0F6B5C; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0F1A22; --ink:#EAF1F5; --muted:#8FA3B3; --accent:#4FD1B5; } }
+  :root { --bg:#E9EEF2; --ink:#14202B; --muted:#5A6B79; --accent:#0F6B5C; --accent2:#E8A33D; --track:#CBD6DE; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0F1A22; --ink:#EAF1F5; --muted:#8FA3B3; --accent:#4FD1B5; --accent2:#F2B65A; --track:#223441; } }
   * { box-sizing:border-box; }
   html, body { height:100%; margin:0; }
   body { background:var(--bg); color:var(--ink); font-family:"Bricolage Grotesque", system-ui, sans-serif;
@@ -20,40 +22,83 @@
   #updated { color:var(--muted); margin-top:1.5rem; font-size:1rem; min-height:1.4em; }
   .dot { display:inline-block; width:.6em; height:.6em; border-radius:50%; background:var(--accent); margin-right:.5em; }
   #updated.off .dot { background:var(--muted); }
+  [hidden] { display:none !important; }
+
+  /* Loader */
+  #loader { width:min(360px, 86vw); }
+  .balls { display:flex; justify-content:center; gap:12px; height:48px; align-items:flex-end; margin-bottom:18px; }
+  .balls i { width:16px; height:16px; border-radius:50%; background:var(--accent); animation:hop 0.9s ease-in-out infinite; }
+  .balls i:nth-child(2) { background:var(--accent2); animation-delay:.12s; }
+  .balls i:nth-child(3) { animation-delay:.24s; }
+  .balls i:nth-child(4) { background:var(--accent2); animation-delay:.36s; }
+  .balls i:nth-child(5) { animation-delay:.48s; }
+  @keyframes hop { 0%,100% { transform:translateY(0) scale(1.1,.85); } 40% { transform:translateY(-30px) scale(.9,1.1); } }
+  .bar { height:14px; border-radius:999px; background:var(--track); overflow:hidden; position:relative; }
+  .bar::before { content:""; position:absolute; inset:0 auto 0 0; width:40%; border-radius:999px;
+    background:repeating-linear-gradient(-45deg, var(--accent) 0 10px, var(--accent2) 10px 20px);
+    background-size:28px 28px; animation:slide 1.4s ease-in-out infinite alternate, stripes .5s linear infinite; }
+  @keyframes slide { from { left:0; } to { left:60%; } }
+  @keyframes stripes { to { background-position:28px 0; } }
+  #msg { margin:18px 0 0; font-size:1.15rem; color:var(--muted); min-height:1.6em; }
+  @media (prefers-reduced-motion: reduce) { .balls i, .bar::before { animation:none; } .bar::before { width:60%; } }
 </style>
 </head>
 <body>
-  <p class="label">Now showing</p>
-  <h1 id="value" class="empty">Waiting for the first entry</h1>
-  <p id="updated" class="off"><span class="dot"></span><span id="status">Connecting</span></p>
+  <div id="loader" role="status" aria-live="polite">
+    <div class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="bar" aria-hidden="true"></div>
+    <p id="msg">Waking up the server</p>
+  </div>
+
+  <div id="board" hidden>
+    <p class="label">Now showing</p>
+    <h1 id="value" class="empty">Waiting for the first entry</h1>
+    <p id="updated" class="off"><span class="dot"></span><span id="status">Connecting</span></p>
+  </div>
+
+<script>
+  // Fun loading messages, shown while we wait for the first result
+  const lines = ["Waking up the server", "Chasing the data across the cloud", "Polishing the pixels", "Teaching the hamsters to run faster", "Almost there"];
+  let i = 0;
+  window.msgTimer = setInterval(() => { i = (i + 1) % lines.length; document.getElementById("msg").textContent = lines[i]; }, 1800);
+</script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
-const db = getFirestore(initializeApp(firebaseConfig));
 const valueEl = document.getElementById("value");
 const updatedEl = document.getElementById("updated");
 const statusEl = document.getElementById("status");
+const loaderEl = document.getElementById("loader");
+const boardEl = document.getElementById("board");
 
+function showBoard() { clearInterval(window.msgTimer); loaderEl.hidden = true; boardEl.hidden = false; }
+function render(value, stamp) {
+  if (value) { valueEl.textContent = value; valueEl.classList.remove("empty"); document.title = value; }
+  else { valueEl.textContent = "Waiting for the first entry"; valueEl.classList.add("empty"); }
+  statusEl.textContent = stamp;
+}
+
+// Show the last value straight away on repeat visits, then refresh it live
+try {
+  const cached = JSON.parse(localStorage.getItem("lastValue") || "null");
+  if (cached && cached.value) { render(cached.value, "Checking for updates"); showBoard(); }
+} catch (e) {}
+
+const db = getFirestore(initializeApp(firebaseConfig));
 onSnapshot(doc(db, "display", "current"), (snap) => {
   const data = snap.data();
-  if (data && data.value) {
-    valueEl.textContent = data.value;
-    valueEl.classList.remove("empty");
-    document.title = data.value;
-    const t = data.updatedAt && data.updatedAt.toDate ? data.updatedAt.toDate() : null;
-    statusEl.textContent = t ? "Live. Updated " + t.toLocaleString() : "Live";
-  } else {
-    valueEl.textContent = "Waiting for the first entry";
-    valueEl.classList.add("empty");
-    statusEl.textContent = "Live";
-  }
+  const t = data && data.updatedAt && data.updatedAt.toDate ? data.updatedAt.toDate() : null;
+  render(data && data.value, data && data.value ? (t ? "Live. Updated " + t.toLocaleString() : "Live") : "Live");
+  try { localStorage.setItem("lastValue", JSON.stringify({ value: data && data.value || "" })); } catch (e) {}
   updatedEl.classList.remove("off");
+  showBoard();
 }, () => {
   statusEl.textContent = "Can't reach the server. Check your connection.";
   updatedEl.classList.add("off");
+  showBoard();
 });
 </script>
 </body>
