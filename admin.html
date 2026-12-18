@@ -7,28 +7,53 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<link id="fontsLink" rel="stylesheet">
 <style>
   :root { --bg:#E9EEF2; --card:#FFFFFF; --ink:#14202B; --muted:#5A6B79; --accent:#0F6B5C; --line:#C9D3DB; --err:#B3261E; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0F1A22; --card:#17252F; --ink:#EAF1F5; --muted:#8FA3B3; --accent:#4FD1B5; --line:#2B3E4B; --err:#FF8A80; } }
   * { box-sizing:border-box; }
   body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:"Bricolage Grotesque", system-ui, sans-serif;
-         padding:max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); display:flex; justify-content:center; }
-  main { width:100%; max-width:420px; margin-top:6vh; }
+         padding:max(20px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom)); display:flex; justify-content:center; }
+  main { width:100%; max-width:460px; margin-top:4vh; }
   h1 { font-size:2rem; font-weight:800; margin:0 0 .25rem; }
   .sub { color:var(--muted); margin:0 0 1.5rem; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
-  label { display:block; font-weight:600; margin:0 0 .4rem; }
-  input { width:100%; font:inherit; font-size:1.15rem; padding:.75rem .85rem; margin-bottom:1rem; border:1px solid var(--line);
-          border-radius:10px; background:transparent; color:var(--ink); }
+  label, .lbl { display:block; font-weight:600; margin:0 0 .4rem; }
+  input[type=text], input[type=email], input[type=password], input[type=file] { width:100%; font:inherit; font-size:1.15rem; padding:.75rem .85rem; margin-bottom:1rem;
+          border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--ink); }
+  input[type=file] { font-size:.95rem; padding:.6rem; }
   input:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   button { font:inherit; font-weight:700; width:100%; padding:.85rem; border:0; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; }
-  @media (prefers-color-scheme: dark) { button { color:#06231D; } }
+  @media (prefers-color-scheme: dark) { button.primary { color:#06231D; } }
   button.ghost { background:transparent; color:var(--muted); font-weight:400; margin-top:.75rem; }
   button:disabled { opacity:.6; }
   .msg { min-height:1.4em; margin:.75rem 0 0; font-size:.95rem; }
   .msg.err { color:var(--err); } .msg.ok { color:var(--accent); }
   .current { color:var(--muted); margin:0 0 1rem; word-break:break-word; }
   .current b { color:var(--ink); }
+  .prev { margin:0 0 1rem; text-align:center; }
+  .prev img { max-width:100%; max-height:220px; border-radius:10px; border:1px solid var(--line); display:block; margin:0 auto .5rem; }
+  .prev button { width:auto; padding:.4rem .9rem; font-weight:400; }
+
+  /* Emoji picker */
+  .row { display:flex; gap:8px; margin-bottom:1rem; }
+  .row input { margin:0; flex:1; }
+  .emojiToggle { width:auto; padding:0 .9rem; font-size:1.4rem; background:transparent; border:1px solid var(--line); color:var(--ink); }
+  .picker { border:1px solid var(--line); border-radius:10px; margin:-.4rem 0 1rem; overflow:hidden; }
+  .tabs { display:flex; border-bottom:1px solid var(--line); }
+  .tabs button { flex:1; padding:.5rem 0; font-size:1.25rem; background:transparent; border-radius:0; color:var(--ink); }
+  .tabs button[aria-selected=true] { background:var(--line); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(42px, 1fr)); max-height:190px; overflow-y:auto; padding:6px; gap:2px; }
+  .grid button { padding:.3rem 0; font-size:1.5rem; background:transparent; border-radius:8px; color:var(--ink); }
+  .grid button:hover { background:var(--line); }
+
+  /* Font picker */
+  .fonts { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:1rem; }
+  .fonts button { background:transparent; color:var(--ink); border:2px solid var(--line); padding:.55rem .4rem; text-align:center; line-height:1.15; }
+  .fonts button[aria-pressed=true] { border-color:var(--accent); }
+  .fonts .aa { font-size:1.6rem; display:block; }
+  .fonts .nm { font-family:"Bricolage Grotesque", system-ui, sans-serif; font-weight:400; font-size:.8rem; color:var(--muted); }
+  #pv { border:1px dashed var(--line); border-radius:10px; padding:14px; text-align:center; font-size:2rem; line-height:1.2; margin-bottom:1rem; word-break:break-word; min-height:4.5rem; display:flex; align-items:center; justify-content:center; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -42,15 +67,35 @@
     <input id="email" type="email" autocomplete="username" inputmode="email">
     <label for="password">Password</label>
     <input id="password" type="password" autocomplete="current-password">
-    <button id="loginBtn">Sign in</button>
+    <button id="loginBtn" class="primary">Sign in</button>
     <p class="msg" id="loginMsg" role="status"></p>
   </section>
 
   <section class="card" id="editView" hidden>
     <p class="current">On the website now: <b id="current">nothing yet</b></p>
+
     <label for="value">Name or number</label>
-    <input id="value" type="text" autocomplete="off" maxlength="80">
-    <button id="saveBtn">Save to website</button>
+    <div class="row">
+      <input id="value" type="text" autocomplete="off" maxlength="120">
+      <button id="emojiBtn" class="emojiToggle" type="button" aria-label="Open emoji picker" aria-expanded="false">😀</button>
+    </div>
+    <div class="picker" id="picker" hidden>
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <span class="lbl">Style</span>
+    <div class="fonts" id="fonts"></div>
+    <div id="pv" aria-live="polite">Your text here</div>
+
+    <label for="file">Image (optional)</label>
+    <input id="file" type="file" accept="image/*">
+    <div class="prev" id="prevWrap" hidden>
+      <img id="preview" alt="Selected image preview">
+      <button id="removeImg" class="ghost" type="button">Remove image</button>
+    </div>
+
+    <button id="saveBtn" class="primary">Save to website</button>
     <button id="clearBtn" class="ghost">Clear the display</button>
     <p class="msg" id="saveMsg" role="status"></p>
     <button id="logoutBtn" class="ghost">Sign out</button>
@@ -68,13 +113,90 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const ref = doc(db, "display", "current");
 const $ = (id) => document.getElementById(id);
-
 function say(el, text, kind) { el.textContent = text; el.className = "msg " + (kind || ""); }
+
+/* ---------- Typography styles (s = size scale on the website) ---------- */
+const FONTS = [
+  { id: "Bricolage Grotesque", label: "Bold modern",  w: 800, q: "",         s: 1 },
+  { id: "Pacifico",            label: "Brush script", w: 400, q: "",         s: .85 },
+  { id: "Bebas Neue",          label: "Tall poster",  w: 400, q: "",         s: 1.25 },
+  { id: "Playfair Display",    label: "Elegant serif",w: 800, q: ":wght@800",s: .95 },
+  { id: "Press Start 2P",      label: "Retro game",   w: 400, q: "",         s: .45 },
+  { id: "Orbitron",            label: "Futuristic",   w: 800, q: ":wght@800",s: .8 },
+  { id: "Caveat",              label: "Handwritten",  w: 700, q: ":wght@700",s: 1.2 },
+  { id: "Rubik Mono One",      label: "Chunky",       w: 400, q: "",         s: .7 },
+  { id: "Abril Fatface",       label: "Fashion",      w: 400, q: "",         s: .95 },
+  { id: "Lobster",             label: "Retro script", w: 400, q: "",         s: .95 },
+  { id: "Special Elite",       label: "Typewriter",   w: 400, q: "",         s: .75 },
+  { id: "Bungee",              label: "Signboard",    w: 400, q: "",         s: .8 }
+];
+const EMOJI_FALLBACK = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const fam = (f) => '"' + f.id + '",' + EMOJI_FALLBACK;
+$("fontsLink").href = "https://fonts.googleapis.com/css2?" +
+  FONTS.slice(1).map(f => "family=" + f.id.replace(/ /g, "+") + f.q).join("&") + "&display=swap";
+
+let font = FONTS[0].id, img = "", touched = false;
+
+function updatePreview() {
+  const f = FONTS.find(x => x.id === font) || FONTS[0];
+  const pv = $("pv");
+  pv.style.fontFamily = fam(f); pv.style.fontWeight = f.w;
+  pv.textContent = $("value").value || "Your text here";
+  document.querySelectorAll("#fonts button").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === font));
+}
+FONTS.forEach((f) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.id = f.id;
+  b.innerHTML = '<span class="aa"></span><span class="nm"></span>';
+  b.querySelector(".aa").textContent = "Aa 😀"; b.querySelector(".aa").style.fontFamily = fam(f); b.querySelector(".aa").style.fontWeight = f.w;
+  b.querySelector(".nm").textContent = f.label;
+  b.onclick = () => { font = f.id; touched = true; updatePreview(); };
+  $("fonts").appendChild(b);
+});
+
+/* ---------- Emoji picker ---------- */
+const EMOJI = {
+  "😀": "😀 😃 😄 😁 😆 😅 😂 🤣 🥲 ☺️ 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🫡 🤭 🫢 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 🤡 💩 👻 💀 ☠️ 👽 👾 🤖 🎃",
+  "👋": "👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 💪 🦾 🧠 👀 👁️ 👅 👄 👶 🧒 👦 👧 🧑 👨 👩 🧓 👴 👵 👮 🕵️ 💂 👷 🤴 👸 🧙 🧚 🧛 🧜 🧝 🦸 🦹 🥷 🎅 🤶",
+  "❤️": "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 💕 💞 💓 💗 💖 💘 💝 ✨ ⭐ 🌟 💫 ⚡ 🔥 💥 💯 ✅ ❌ ⭕ ❗ ❓ ⚠️ 🚫 ♻️ ➕ ➖ ✖️ ➡️ ⬅️ ⬆️ ⬇️ 🔔 🔕 🎵 🎶 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 ⬛ ⬜ ♠️ ♥️ ♦️ ♣️ 🔱 ⚜️ ☮️ ☯️ ♾️ 🆗 🆕 🆒 🆓 🔝 🔜",
+  "🐶": "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐔 🐧 🐦 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🕷️ 🐢 🐍 🦎 🐙 🦑 🦀 🐠 🐟 🐬 🐳 🦈 🐊 🐘 🦒 🦓 🦍 🐪 🐑 🐐 🦌 🦜 🦚 🌸 🌹 🌺 🌻 🌼 🌷 🌱 🌲 🌳 🌴 🌵 🍀 🍁 🍂 🌾 🌍 🌙 ☀️ ⛅ ☁️ 🌈 ❄️ ☔ 🌊",
+  "🍎": "🍎 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🍆 🥕 🌽 🌶️ 🥔 🍞 🥐 🧀 🍳 🥞 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🥗 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍘 🍦 🍧 🍩 🍪 🎂 🍰 🧁 🍫 🍬 🍭 🍯 ☕ 🍵 🧋 🥤 🍺 🍷 🥂 🍸 🍹",
+  "⚽": "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🥊 🏏 🏆 🥇 🥈 🥉 🎯 🎮 🎲 🧩 🎨 🎬 🎤 🎧 🎸 🎹 🥁 🎺 🎻 🎭 🎪 🎉 🎊 🎈 🎁 🚗 🚕 🚌 🚓 🚑 🚒 🏍️ 🚲 🛵 ✈️ 🚀 🚁 ⛵ 🚢 🚂 🏠 🏢 🏫 🏥 🏪 ⛪ 🕌 🛕 🗼 🗽 🏖️ 🏔️ ⛺ 🌅 🌃",
+  "📱": "📱 💻 ⌨️ 🖥️ 🖨️ 📷 📸 🎥 📺 📻 ⏰ ⌚ 💡 🔦 🔋 🔌 💰 💵 💳 💎 🔑 🔒 🔓 🔨 🔧 ⚙️ 🧲 💊 💉 🩺 🧪 🔬 🔭 📚 📖 📝 ✏️ 🖊️ 📌 📎 ✂️ 📦 📫 📢 📣 🔍 🧹 🧺 🛒 🎓 👑 👓 🕶️ 👔 👗 👟 👜 🎒 💄 🧸 🪔 🕯️"
+};
+function showGrid(key) {
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.k === key));
+  $("grid").replaceChildren(...EMOJI[key].split(" ").map((e) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = e; b.setAttribute("aria-label", "Insert " + e);
+    b.onclick = () => { const i = $("value"); i.setRangeText(e, i.selectionStart ?? i.value.length, i.selectionEnd ?? i.value.length, "end"); i.focus(); updatePreview(); };
+    return b;
+  }));
+}
+Object.keys(EMOJI).forEach((k) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.k = k; b.textContent = k; b.setAttribute("role", "tab");
+  b.onclick = () => showGrid(k);
+  $("tabs").appendChild(b);
+});
+showGrid("😀");
+$("emojiBtn").onclick = () => { const open = $("picker").hidden; $("picker").hidden = !open; $("emojiBtn").setAttribute("aria-expanded", open); };
+$("value").addEventListener("input", updatePreview);
+
+/* ---------- Image ---------- */
+function showPreview() { $("prevWrap").hidden = !img; $("preview").src = img || ""; }
 
 onAuthStateChanged(auth, (user) => {
   $("loginView").hidden = !!user;
   $("editView").hidden = !user;
-  if (user) onSnapshot(ref, (s) => { const d = s.data(); $("current").textContent = d && d.value ? d.value : "nothing yet"; });
+  if (user) onSnapshot(ref, (s) => {
+    const d = s.data() || {};
+    const parts = [];
+    if (d.value) parts.push(d.value);
+    if (d.image) parts.push("[image]");
+    $("current").textContent = parts.length ? parts.join(" + ") : "nothing yet";
+    if (!touched) { img = d.image || ""; font = d.font || FONTS[0].id; showPreview(); updatePreview(); }
+  });
 });
 
 $("loginBtn").onclick = async () => {
@@ -84,16 +206,54 @@ $("loginBtn").onclick = async () => {
   $("loginBtn").disabled = false;
 };
 
+// Shrink the picked photo so it fits in the free database (under about 800 KB)
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("decode")); };
+    im.src = url;
+  });
+}
+async function compress(file) {
+  const im = await loadImage(file);
+  let max = 1280, q = 0.82;
+  for (let n = 0; n < 8; n++) {
+    const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    const out = c.toDataURL("image/jpeg", q);
+    if (out.length < 800000) return out;
+    max = Math.round(max * 0.8); q = Math.max(0.5, q - 0.06);
+  }
+  throw new Error("big");
+}
+$("file").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  say($("saveMsg"), "Preparing image...");
+  try { img = await compress(f); touched = true; showPreview(); say($("saveMsg"), "Image ready. Click Save to website to publish it.", "ok"); }
+  catch (err) { say($("saveMsg"), "Couldn't read that image. Try a JPG or PNG file.", "err"); }
+  e.target.value = "";
+});
+$("removeImg").onclick = () => { img = ""; touched = true; showPreview(); say($("saveMsg"), "Image removed. Click Save to website to apply.", "ok"); };
+
+/* ---------- Save ---------- */
 async function save(text) {
   $("saveBtn").disabled = true; say($("saveMsg"), "Saving...");
-  try { await setDoc(ref, { value: text, updatedAt: serverTimestamp() }); say($("saveMsg"), text ? "Saved. The website is updated." : "Cleared.", "ok"); }
-  catch (e) { say($("saveMsg"), "Couldn't save. Check your connection and that you signed in with the owner email.", "err"); }
+  try {
+    await setDoc(ref, { value: text, image: img, font: font, updatedAt: serverTimestamp() });
+    touched = false;
+    say($("saveMsg"), (text || img) ? "Saved. The website is updated." : "Cleared.", "ok");
+  } catch (e) { say($("saveMsg"), "Couldn't save. Check your connection and that you signed in with the owner email.", "err"); }
   $("saveBtn").disabled = false;
 }
-$("saveBtn").onclick = () => { const v = $("value").value.trim(); if (!v) return say($("saveMsg"), "Type a name or number first.", "err"); save(v); };
+$("saveBtn").onclick = () => { const v = $("value").value.trim(); if (!v && !img) return say($("saveMsg"), "Add a name, number, emoji or image first.", "err"); save(v); };
 $("value").addEventListener("keydown", (e) => { if (e.key === "Enter") $("saveBtn").click(); });
-$("clearBtn").onclick = () => { $("value").value = ""; save(""); };
+$("clearBtn").onclick = () => { $("value").value = ""; img = ""; touched = true; showPreview(); updatePreview(); save(""); };
 $("logoutBtn").onclick = () => signOut(auth);
+updatePreview();
 </script>
 </body>
 </html>
