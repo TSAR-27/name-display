@@ -126,7 +126,8 @@ const db = getFirestore(initializeApp(firebaseConfig));
 onSnapshot(doc(db, "display", "current"), (snap) => {
   const data = snap.data() || {};
   const t = data.updatedAt && data.updatedAt.toDate ? data.updatedAt.toDate() : null;
-  render(data.value, data.image, data.font, (data.value || data.image) && t ? "Live. Updated " + t.toLocaleString() : "Live");
+  const who = data.updatedByName ? " by " + data.updatedByName : "";
+  render(data.value, data.image, data.font, (data.value || data.image) ? "Live. Updated" + who + (t ? ", " + t.toLocaleString() : "") : "Live");
   try { localStorage.setItem("lastValue", JSON.stringify({ value: data.value || "", image: data.image || "", font: data.font || "" })); } catch (e) {}
   updatedEl.classList.remove("off");
   showBoard();
