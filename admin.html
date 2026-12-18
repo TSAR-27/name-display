@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Name Display</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#E9EEF2; --card:#FFFFFF; --ink:#14202B; --muted:#5A6B79; --accent:#0F6B5C; --line:#C9D3DB; --err:#B3261E; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0F1A22; --card:#17252F; --ink:#EAF1F5; --muted:#8FA3B3; --accent:#4FD1B5; --line:#2B3E4B; --err:#FF8A80; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:"Bricolage Grotesque", system-ui, sans-serif;
+         padding:max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); display:flex; justify-content:center; }
+  main { width:100%; max-width:420px; margin-top:6vh; }
+  h1 { font-size:2rem; font-weight:800; margin:0 0 .25rem; }
+  .sub { color:var(--muted); margin:0 0 1.5rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
+  label { display:block; font-weight:600; margin:0 0 .4rem; }
+  input { width:100%; font:inherit; font-size:1.15rem; padding:.75rem .85rem; margin-bottom:1rem; border:1px solid var(--line);
+          border-radius:10px; background:transparent; color:var(--ink); }
+  input:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  button { font:inherit; font-weight:700; width:100%; padding:.85rem; border:0; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; }
+  @media (prefers-color-scheme: dark) { button { color:#06231D; } }
+  button.ghost { background:transparent; color:var(--muted); font-weight:400; margin-top:.75rem; }
+  button:disabled { opacity:.6; }
+  .msg { min-height:1.4em; margin:.75rem 0 0; font-size:.95rem; }
+  .msg.err { color:var(--err); } .msg.ok { color:var(--accent); }
+  .current { color:var(--muted); margin:0 0 1rem; word-break:break-word; }
+  .current b { color:var(--ink); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Name Display</h1>
+  <p class="sub">What you save here appears on the website.</p>
+
+  <section class="card" id="loginView" hidden>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" inputmode="email">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <button id="loginBtn">Sign in</button>
+    <p class="msg" id="loginMsg" role="status"></p>
+  </section>
+
+  <section class="card" id="editView" hidden>
+    <p class="current">On the website now: <b id="current">nothing yet</b></p>
+    <label for="value">Name or number</label>
+    <input id="value" type="text" autocomplete="off" maxlength="80">
+    <button id="saveBtn">Save to website</button>
+    <button id="clearBtn" class="ghost">Clear the display</button>
+    <p class="msg" id="saveMsg" role="status"></p>
+    <button id="logoutBtn" class="ghost">Sign out</button>
+  </section>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { firebaseConfig } from "./firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const ref = doc(db, "display", "current");
+const $ = (id) => document.getElementById(id);
+
+function say(el, text, kind) { el.textContent = text; el.className = "msg " + (kind || ""); }
+
+onAuthStateChanged(auth, (user) => {
+  $("loginView").hidden = !!user;
+  $("editView").hidden = !user;
+  if (user) onSnapshot(ref, (s) => { const d = s.data(); $("current").textContent = d && d.value ? d.value : "nothing yet"; });
+});
+
+$("loginBtn").onclick = async () => {
+  $("loginBtn").disabled = true; say($("loginMsg"), "Signing in...");
+  try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value); say($("loginMsg"), ""); }
+  catch (e) { say($("loginMsg"), "Wrong email or password. Try again.", "err"); }
+  $("loginBtn").disabled = false;
+};
+
+async function save(text) {
+  $("saveBtn").disabled = true; say($("saveMsg"), "Saving...");
+  try { await setDoc(ref, { value: text, updatedAt: serverTimestamp() }); say($("saveMsg"), text ? "Saved. The website is updated." : "Cleared.", "ok"); }
+  catch (e) { say($("saveMsg"), "Couldn't save. Check your connection and that you signed in with the owner email.", "err"); }
+  $("saveBtn").disabled = false;
+}
+$("saveBtn").onclick = () => { const v = $("value").value.trim(); if (!v) return say($("saveMsg"), "Type a name or number first.", "err"); save(v); };
+$("value").addEventListener("keydown", (e) => { if (e.key === "Enter") $("saveBtn").click(); });
+$("clearBtn").onclick = () => { $("value").value = ""; save(""); };
+$("logoutBtn").onclick = () => signOut(auth);
+</script>
+</body>
+</html>
