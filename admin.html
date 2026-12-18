@@ -20,7 +20,7 @@
   .sub { color:var(--muted); margin:0 0 1.5rem; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px; }
   label, .lbl { display:block; font-weight:600; margin:0 0 .4rem; }
-  input[type=text], input[type=email], input[type=password], input[type=file] { width:100%; font:inherit; font-size:1.15rem; padding:.75rem .85rem; margin-bottom:1rem;
+  input[type=text], input[type=email], input[type=password], input[type=url], input[type=file] { width:100%; font:inherit; font-size:1.15rem; padding:.75rem .85rem; margin-bottom:1rem;
           border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--ink); }
   input[type=file] { font-size:.95rem; padding:.6rem; }
   input:focus-visible, button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
@@ -34,6 +34,7 @@
   .current b { color:var(--ink); }
   .prev { margin:0 0 1rem; text-align:center; }
   .prev img { max-width:100%; max-height:220px; border-radius:10px; border:1px solid var(--line); display:block; margin:0 auto .5rem; }
+  #docName { display:block; margin-bottom:.5rem; word-break:break-all; }
   .prev button { width:auto; padding:.4rem .9rem; font-weight:400; }
 
   /* Emoji picker */
@@ -118,6 +119,15 @@
           <img id="preview" alt="Selected image preview">
           <button id="removeImg" class="ghost" type="button">Remove image</button>
         </div>
+
+        <label for="doc">Attach a small file (PDF, Word, Excel...)</label>
+        <input id="doc" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.zip">
+        <div class="prev" id="docWrap" hidden>
+          <span id="docName"></span>
+          <button id="removeDoc" class="ghost" type="button">Remove file</button>
+        </div>
+        <label for="link">Or link to a bigger file (Google Drive, Dropbox)</label>
+        <input id="link" type="url" placeholder="https://" autocomplete="off">
       </div>
 
       <div class="right">
@@ -166,7 +176,8 @@ const fam = (f) => '"' + f.id + '",' + EMOJI_FALLBACK;
 $("fontsLink").href = "https://fonts.googleapis.com/css2?" +
   FONTS.slice(1).map(f => "family=" + f.id.replace(/ /g, "+") + f.q).join("&") + "&display=swap";
 
-let font = FONTS[0].id, img = "", touched = false;
+let font = FONTS[0].id, img = "", touched = false, docData = "", docName = "", link = "";
+function showDoc() { $("docWrap").hidden = !docData; $("docName").textContent = docData ? docName + " (" + Math.round(docData.length * 0.75 / 1024) + " KB)" : ""; }
 
 function updatePreview() {
   const f = FONTS.find(x => x.id === font) || FONTS[0];
@@ -200,7 +211,7 @@ function showGrid(key) {
   $("grid").replaceChildren(...EMOJI[key].split(" ").map((e) => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = e; b.setAttribute("aria-label", "Insert " + e);
-    b.onclick = () => { const i = $("value"); i.setRangeText(e, i.selectionStart ?? i.value.length, i.selectionEnd ?? i.value.length, "end"); i.focus(); updatePreview(); };
+    b.onclick = () => { const i = $("value"); i.setRangeText(e, i.selectionStart ?? i.value.length, i.selectionEnd ?? i.value.length, "end"); i.focus(); touched = true; updatePreview(); };
     return b;
   }));
 }
@@ -212,7 +223,7 @@ Object.keys(EMOJI).forEach((k) => {
 });
 showGrid("😀");
 $("emojiBtn").onclick = () => { const open = $("picker").hidden; $("picker").hidden = !open; $("emojiBtn").setAttribute("aria-expanded", open); };
-$("value").addEventListener("input", updatePreview);
+$("value").addEventListener("input", () => { touched = true; updatePreview(); });
 
 /* ---------- Image ---------- */
 function showPreview() { $("prevWrap").hidden = !img; $("preview").src = img || ""; }
@@ -227,10 +238,12 @@ onAuthStateChanged(auth, (user) => {
     const parts = [];
     if (d.value) parts.push(d.value);
     if (d.image) parts.push("[image]");
+    if (d.fileName) parts.push("[file]");
+    if (d.fileLink) parts.push("[link]");
     $("current").textContent = parts.length ? parts.join(" + ") : "nothing yet";
     const when = d.updatedAt && d.updatedAt.toDate ? d.updatedAt.toDate().toLocaleString() : "";
     $("by").textContent = d.updatedByName ? "Last changed by " + d.updatedByName + (when ? " on " + when : "") : "";
-    if (!touched) { img = d.image || ""; font = d.font || FONTS[0].id; showPreview(); updatePreview(); }
+    if (!touched) { $("value").value = d.value || ""; img = d.image || ""; font = d.font || FONTS[0].id; docData = d.fileData || ""; docName = d.fileName || ""; link = d.fileLink || ""; $("link").value = link; showPreview(); showDoc(); updatePreview(); }
   });
 });
 
@@ -274,20 +287,38 @@ $("file").addEventListener("change", async (e) => {
 });
 $("removeImg").onclick = () => { img = ""; touched = true; showPreview(); say($("saveMsg"), "Image removed. Click Save to website to apply.", "ok"); };
 
+/* ---------- Small file and link ---------- */
+$("doc").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    if (r.result.length + img.length > 950000) say($("saveMsg"), "That file is too big for the free database (about 580 KB, less if you also have an image). Use a link instead.", "err");
+    else { docData = r.result; docName = f.name; touched = true; showDoc(); say($("saveMsg"), "File ready. Click Save to website to publish it.", "ok"); }
+  };
+  r.onerror = () => say($("saveMsg"), "Couldn't read that file. Try again.", "err");
+  r.readAsDataURL(f);
+  e.target.value = "";
+});
+$("removeDoc").onclick = () => { docData = ""; docName = ""; touched = true; showDoc(); say($("saveMsg"), "File removed. Click Save to website to apply.", "ok"); };
+$("link").addEventListener("input", () => { link = $("link").value.trim(); touched = true; });
+
 /* ---------- Save ---------- */
 async function save(text) {
+  if (link && !/^https?:\/\//i.test(link)) return say($("saveMsg"), "The link must start with http:// or https://", "err");
+  if (text.length + img.length + docData.length > 1000000) return say($("saveMsg"), "The image and file together are too big. Remove one, or use a link for the file.", "err");
   $("saveBtn").disabled = true; say($("saveMsg"), "Saving...");
   try {
     const email = auth.currentUser.email;
-    await setDoc(ref, { value: text, image: img, font: font, updatedBy: email, updatedByName: email.split("@")[0], updatedAt: serverTimestamp() });
+    await setDoc(ref, { value: text, image: img, font: font, fileData: docData, fileName: docName, fileLink: link, updatedBy: email, updatedByName: email.split("@")[0], updatedAt: serverTimestamp() });
     touched = false;
     say($("saveMsg"), (text || img) ? "Saved. The website is updated." : "Cleared.", "ok");
   } catch (e) { say($("saveMsg"), "Couldn't save. Check your connection and that you signed in with the owner email.", "err"); }
   $("saveBtn").disabled = false;
 }
-$("saveBtn").onclick = () => { const v = $("value").value.trim(); if (!v && !img) return say($("saveMsg"), "Add a name, number, emoji or image first.", "err"); save(v); };
+$("saveBtn").onclick = () => { const v = $("value").value.trim(); if (!v && !img && !docData && !link) return say($("saveMsg"), "Add a name, number, emoji, image, file or link first.", "err"); save(v); };
 $("value").addEventListener("keydown", (e) => { if (e.key === "Enter") $("saveBtn").click(); });
-$("clearBtn").onclick = () => { $("value").value = ""; img = ""; touched = true; showPreview(); updatePreview(); save(""); };
+$("clearBtn").onclick = () => { $("value").value = ""; docData = ""; docName = ""; link = ""; $("link").value = ""; showDoc(); img = ""; touched = true; showPreview(); updatePreview(); save(""); };
 $("logoutBtn").onclick = () => signOut(auth);
 updatePreview();
 </script>
