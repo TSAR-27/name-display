@@ -3,38 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Now showing</title>
+<title>Updates</title>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap"></noscript>
 <style>
-  :root { --bg:#E9EEF2; --ink:#14202B; --muted:#5A6B79; --accent:#0F6B5C; --accent2:#E8A33D; --track:#CBD6DE; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0F1A22; --ink:#EAF1F5; --muted:#8FA3B3; --accent:#4FD1B5; --accent2:#F2B65A; --track:#223441; } }
+  :root { --bg:#E9EEF2; --card:#FFFFFF; --ink:#14202B; --muted:#5A6B79; --accent:#0F6B5C; --accent2:#E8A33D; --line:#C9D3DB; --track:#CBD6DE; --err:#B3261E; --on:#FFFFFF; --heart:#E0245E; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0F1A22; --card:#17252F; --ink:#EAF1F5; --muted:#8FA3B3; --accent:#4FD1B5; --accent2:#F2B65A; --line:#2B3E4B; --track:#223441; --err:#FF8A80; --on:#06231D; --heart:#FF5C8A; } }
   * { box-sizing:border-box; }
-  html, body { height:100%; margin:0; }
-  body { background:var(--bg); color:var(--ink); font-family:"Bricolage Grotesque", system-ui, sans-serif;
-         display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; }
-  .label { color:var(--muted); font-size:1.1rem; margin:0 0 .5rem; }
-  #value { font-weight:800; font-size:calc(clamp(3rem, 16vw, 11rem) * var(--scale, 1)); line-height:1.05; margin:0; word-break:break-word; max-width:100%; }
-  .files { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:1.5rem; }
-  .files .media { flex-basis:100%; display:flex; justify-content:center; }
-  .files audio { width:min(440px, 92vw); }
-  .files a { background:var(--accent); color:#fff; padding:.8rem 1.3rem; border-radius:10px; text-decoration:none; font-weight:700; font-size:1.05rem; word-break:break-word; }
-  @media (prefers-color-scheme: dark) { .files a { color:#06231D; } }
-  .files a:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
-  #pic { display:block; max-width:min(92vw, 900px); max-height:55vh; object-fit:contain; margin:0 auto 1.25rem; border-radius:14px; }
-  #value.empty { color:var(--muted); font-weight:400; font-size:clamp(1.5rem, 6vw, 2.5rem); }
-  #updated { color:var(--muted); margin-top:1.5rem; font-size:1rem; min-height:1.4em; }
-  .dot { display:inline-block; width:.6em; height:.6em; border-radius:50%; background:var(--accent); margin-right:.5em; }
-  #updated.off .dot { background:var(--muted); }
+  html { scroll-padding-top:56px; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Bricolage Grotesque", system-ui, sans-serif; line-height:1.4; }
   [hidden] { display:none !important; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible, label:focus-within { outline:3px solid var(--accent); outline-offset:2px; }
+
+  /* The sign-up dot */
+  #dot { position:fixed; top:4px; left:4px; width:48px; height:48px; border:0; background:transparent; padding:0; z-index:30; display:grid; place-items:center; }
+  #dot i { position:relative; width:14px; height:14px; border-radius:50%; background:var(--accent); display:block; }
+  #dot i::after { content:""; position:absolute; inset:-2px; border-radius:50%; border:2px solid var(--accent); animation:ring 2s ease-out infinite; }
+  @keyframes ring { from { transform:scale(.8); opacity:.9; } to { transform:scale(2.6); opacity:0; } }
 
   /* Loader */
-  #loader { width:min(360px, 86vw); }
+  #loader { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:20; }
+  #loader > div { width:min(360px, 86vw); text-align:center; }
   .balls { display:flex; justify-content:center; gap:12px; height:48px; align-items:flex-end; margin-bottom:18px; }
-  .balls i { width:16px; height:16px; border-radius:50%; background:var(--accent); animation:hop 0.9s ease-in-out infinite; }
+  .balls i { width:16px; height:16px; border-radius:50%; background:var(--accent); animation:hop .9s ease-in-out infinite; }
   .balls i:nth-child(2) { background:var(--accent2); animation-delay:.12s; }
   .balls i:nth-child(3) { animation-delay:.24s; }
   .balls i:nth-child(4) { background:var(--accent2); animation-delay:.36s; }
@@ -42,37 +38,154 @@
   @keyframes hop { 0%,100% { transform:translateY(0) scale(1.1,.85); } 40% { transform:translateY(-30px) scale(.9,1.1); } }
   .bar { height:14px; border-radius:999px; background:var(--track); overflow:hidden; position:relative; }
   .bar::before { content:""; position:absolute; inset:0 auto 0 0; width:40%; border-radius:999px;
-    background:repeating-linear-gradient(-45deg, var(--accent) 0 10px, var(--accent2) 10px 20px);
-    background-size:28px 28px; animation:slide 1.4s ease-in-out infinite alternate, stripes .5s linear infinite; }
+    background:repeating-linear-gradient(-45deg, var(--accent) 0 10px, var(--accent2) 10px 20px); background-size:28px 28px;
+    animation:slide 1.4s ease-in-out infinite alternate, stripes .5s linear infinite; }
   @keyframes slide { from { left:0; } to { left:60%; } }
   @keyframes stripes { to { background-position:28px 0; } }
   #msg { margin:18px 0 0; font-size:1.15rem; color:var(--muted); min-height:1.6em; }
-  @media (prefers-reduced-motion: reduce) { .balls i, .bar::before { animation:none; } .bar::before { width:60%; } }
+
+  /* Layout */
+  main { max-width:560px; margin:0 auto; padding:56px 14px 90px; }
+  .top h1 { font-size:2.2rem; font-weight:800; margin:0; line-height:1.1; }
+  .top p { color:var(--muted); margin:.3rem 0 1.4rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; margin-bottom:18px; overflow:hidden; }
+  .ghost { background:transparent; border:0; color:var(--muted); padding:.4rem .6rem; border-radius:8px; }
+  .primary { width:100%; border:0; border-radius:10px; background:var(--accent); color:var(--on); font-weight:700; padding:.8rem; }
+  .primary:disabled { opacity:.6; }
+  .msg { min-height:1.3em; margin:.6rem 0 0; font-size:.92rem; color:var(--muted); }
+  .msg.err { color:var(--err); }
+
+  /* Composer */
+  .comp { padding:14px; }
+  .comp-head { display:flex; justify-content:space-between; align-items:center; color:var(--muted); margin-bottom:8px; gap:8px; }
+  .comp-head b { color:var(--ink); }
+  textarea, .comp input[type=url], dialog input, select { width:100%; font:inherit; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:10px; padding:.65rem .75rem; }
+  textarea { resize:vertical; min-height:84px; font-size:max(1rem, calc(1.3rem * var(--s, 1))); line-height:1.25; }
+  .tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+  .tool { border:1px solid var(--line); background:transparent; border-radius:10px; width:44px; height:40px; display:grid; place-items:center; font-size:1.25rem; cursor:pointer; }
+  .tools select { width:auto; flex:1 1 130px; min-width:0; padding:.5rem; }
+  .cnt-l { margin-left:auto; color:var(--muted); font-size:.85rem; }
+  .picker { border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:10px; }
+  .tabs { display:flex; border-bottom:1px solid var(--line); }
+  .tabs button { flex:1; padding:.45rem 0; font-size:1.2rem; background:transparent; border:0; border-radius:0; }
+  .tabs button[aria-selected=true] { background:var(--line); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(40px, 1fr)); max-height:170px; overflow-y:auto; padding:6px; gap:2px; }
+  .grid button { padding:.25rem 0; font-size:1.4rem; background:transparent; border:0; border-radius:8px; }
+  .grid button:hover { background:var(--line); }
+  .attach { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
+  .chip { display:flex; align-items:center; gap:10px; border:1px solid var(--line); border-radius:10px; padding:6px 8px; word-break:break-all; }
+  .chip img { height:64px; width:64px; object-fit:cover; border-radius:8px; }
+  .chip span { flex:1; font-size:.92rem; }
+  .comp input[type=url] { margin-bottom:10px; }
+
+  /* Posts */
+  .ph { display:flex; align-items:center; gap:12px; padding:12px 14px; }
+  .av { width:46px; height:46px; border-radius:50%; padding:2.5px; background:conic-gradient(var(--accent), var(--accent2), var(--accent)); flex:none; }
+  .av b { width:100%; height:100%; border-radius:50%; background:var(--card); display:grid; place-items:center; font-weight:800; font-size:1.1rem; }
+  .who { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .who strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sub { color:var(--muted); font-size:.85rem; }
+  .txt { padding:2px 16px 14px; font-size:max(.95rem, calc(1.5rem * var(--s, 1))); line-height:1.25; word-break:break-word; white-space:pre-wrap; }
+  .ibox img { display:block; width:100%; max-height:560px; object-fit:contain; background:var(--bg); }
+  .sk { height:240px; background:linear-gradient(90deg, var(--track), var(--line), var(--track)); background-size:200% 100%; animation:sh 1.2s linear infinite; }
+  @keyframes sh { to { background-position:-200% 0; } }
+  .mbox { display:flex; flex-wrap:wrap; gap:8px; padding:0 14px; }
+  .mbox:empty { display:none; }
+  .mbox audio { width:100%; }
+  .mbox .btn { background:var(--accent); color:var(--on); padding:.6rem 1rem; border-radius:10px; text-decoration:none; font-weight:700; word-break:break-word; }
+  .yt { width:100%; aspect-ratio:16/9; border:0; border-radius:12px; background:#000 center/cover no-repeat; position:relative; padding:0; }
+  .yt span { position:absolute; inset:0; margin:auto; width:64px; height:64px; border-radius:50%; background:rgba(0,0,0,.65); color:#fff; display:grid; place-items:center; font-size:1.6rem; }
+  iframe.ytf { width:100%; aspect-ratio:16/9; border:0; border-radius:12px; }
+  .foot { display:flex; align-items:center; padding:6px 8px 8px; }
+  .mbox + .foot, .ibox + .foot { padding-top:10px; }
+  .like { display:flex; align-items:center; gap:6px; background:transparent; border:0; padding:6px 8px; border-radius:10px; color:var(--ink); }
+  .like svg { fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; }
+  .like[aria-pressed=true] svg { fill:var(--heart); stroke:var(--heart); }
+  .like.pop svg { animation:pop .35s ease; }
+  @keyframes pop { 40% { transform:scale(1.35); } }
+  .cnt { font-weight:700; min-width:1ch; }
+  #empty { text-align:center; color:var(--muted); padding:28px 10px; }
+
+  /* Sign-up dialog */
+  dialog { width:min(400px, 92vw); border:1px solid var(--line); border-radius:18px; background:var(--card); color:var(--ink); padding:22px; }
+  dialog::backdrop { background:rgba(0,0,0,.55); }
+  .dh { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .dh h2 { margin:0; font-size:1.5rem; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px; }
+  .seg button { border:1px solid var(--line); background:transparent; border-radius:10px; padding:.5rem; font-weight:600; }
+  .seg button[aria-pressed=true] { background:var(--accent); color:var(--on); border-color:var(--accent); }
+  .hint { color:var(--muted); font-size:.92rem; margin:0 0 10px; }
+  dialog label { display:block; font-weight:600; margin:10px 0 4px; }
+  dialog .primary { margin-top:14px; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%, 20px); background:var(--ink); color:var(--bg); padding:.7rem 1.1rem; border-radius:12px; opacity:0; pointer-events:none; transition:.25s; max-width:90vw; z-index:50; text-align:center; }
+  #toast.on { opacity:1; transform:translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
+  <button id="dot" type="button" aria-label="Sign up or sign in to post" title="Sign up to post"><i></i></button>
+
   <div id="loader" role="status" aria-live="polite">
-    <div class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="bar" aria-hidden="true"></div>
-    <p id="msg">Waking up the server</p>
+    <div>
+      <div class="balls" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="bar" aria-hidden="true"></div>
+      <p id="msg">Waking up the server</p>
+    </div>
   </div>
 
-  <div id="board" hidden>
-    <p class="label">Now showing</p>
-    <img id="pic" alt="" hidden>
-    <h1 id="value" class="empty">Waiting for the first entry</h1>
-    <div id="files" class="files"></div>
-    <p id="updated" class="off"><span class="dot"></span><span id="status">Connecting</span></p>
-  </div>
+  <main id="app" hidden>
+    <header class="top">
+      <h1>Updates</h1>
+      <p>Posts disappear after 24 hours. Tap the heart to like.</p>
+    </header>
+
+    <section id="composer" class="card comp" hidden aria-label="Create a post">
+      <div class="comp-head"><span>Posting as <b id="postingAs"></b></span><button id="signout" class="ghost" type="button">Sign out</button></div>
+      <label for="ptext" class="sr">What's new?</label>
+      <textarea id="ptext" maxlength="280" rows="3" placeholder="What's new? 😀"></textarea>
+      <div class="tools">
+        <button id="pemoji" class="tool" type="button" aria-expanded="false" aria-label="Add emoji">😀</button>
+        <label class="tool" title="Add a photo">🖼️<input id="pimg" class="sr" type="file" accept="image/*" aria-label="Add a photo"></label>
+        <label class="tool" title="Attach a small file">📎<input id="pdoc" class="sr" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf,.zip,.mp3,.m4a,.wav,.ogg,.aac" aria-label="Attach a small file"></label>
+        <select id="pfont" aria-label="Text style"></select>
+        <span id="pcount" class="cnt-l">0/280</span>
+      </div>
+      <div class="picker" id="picker" hidden><div class="tabs" id="tabs" role="tablist"></div><div class="grid" id="grid"></div></div>
+      <div class="attach" id="attach"></div>
+      <label for="plink" class="sr">Link</label>
+      <input id="plink" type="url" placeholder="Link (YouTube, MP3 or any page)" autocomplete="off">
+      <button id="pbtn" class="primary" type="button">Post</button>
+      <p class="msg" id="pmsg" role="status"></p>
+    </section>
+
+    <div id="feed"></div>
+    <p id="empty" hidden>No updates in the last 24 hours.<br>Tap the dot at the top left to sign up and post the first one.</p>
+  </main>
+
+  <dialog id="auth" aria-labelledby="authTitle">
+    <form id="authForm" novalidate>
+      <div class="dh"><h2 id="authTitle">Join in</h2><button type="button" id="aclose" class="ghost" aria-label="Close">✕</button></div>
+      <div class="seg" role="group" aria-label="Sign up or sign in"><button type="button" id="tabUp" aria-pressed="true">Sign up</button><button type="button" id="tabIn" aria-pressed="false">Sign in</button></div>
+      <p class="hint" id="ahint">Create an account to post updates. You don't need one to like posts.</p>
+      <div id="nameRow"><label for="aname">Your name</label><input id="aname" type="text" maxlength="30" autocomplete="nickname"></div>
+      <label for="aemail">Email</label><input id="aemail" type="email" autocomplete="email" inputmode="email">
+      <label for="apass">Password (6 or more characters)</label><input id="apass" type="password" autocomplete="new-password">
+      <button type="submit" id="asubmit" class="primary">Create account</button>
+      <button type="button" id="aforgot" class="ghost" hidden>Forgot password?</button>
+      <p class="msg" id="amsg" role="status"></p>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
   const lines = ["Waking up the server", "Chasing the data across the cloud", "Polishing the pixels", "Teaching the hamsters to run faster", "Almost there"];
   let i = 0;
   window.msgTimer = setInterval(() => { i = (i + 1) % lines.length; document.getElementById("msg").textContent = lines[i]; }, 1800);
+  try { if (localStorage.getItem("su") === "1") document.getElementById("dot").hidden = true; } catch (e) {}
 </script>
 
 <script type="module">
-/* Same Firebase project settings as firebase-config.js (safe to be public) */
 const cfg = {
   apiKey: "AIzaSyDWyPPTqqIBbKDKvOQLOUMHGK4Y70gtfH8",
   authDomain: "name-display-1a804.firebaseapp.com",
@@ -81,41 +194,41 @@ const cfg = {
   messagingSenderId: "112315066347",
   appId: "1:112315066347:web:fff3d15e827b3e6edf1bae"
 };
+const ADMINS = ["prozect27studios@gmail.com"];   // can delete any post
+const DAY = 864e5;
 const $ = (id) => document.getElementById(id);
-const valueEl = $("value"), updatedEl = $("updated"), statusEl = $("status"), loaderEl = $("loader"), boardEl = $("board");
+const DOCS = "https://firestore.googleapis.com/v1/projects/" + cfg.projectId + "/databases/(default)/documents";
 
 /* ---------- Typography ---------- */
-const FONTS = {
-  "Bricolage Grotesque": { w: 800, q: "",          s: 1 },
-  "Pacifico":            { w: 400, q: "",          s: .85 },
-  "Bebas Neue":          { w: 400, q: "",          s: 1.25 },
-  "Playfair Display":    { w: 800, q: ":wght@800", s: .95 },
-  "Press Start 2P":      { w: 400, q: "",          s: .45 },
-  "Orbitron":            { w: 800, q: ":wght@800", s: .8 },
-  "Caveat":              { w: 700, q: ":wght@700", s: 1.2 },
-  "Rubik Mono One":      { w: 400, q: "",          s: .7 },
-  "Abril Fatface":       { w: 400, q: "",          s: .95 },
-  "Lobster":             { w: 400, q: "",          s: .95 },
-  "Special Elite":       { w: 400, q: "",          s: .75 },
-  "Bungee":              { w: 400, q: "",          s: .8 }
-};
-const EMOJI_FALLBACK = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-const loadedFonts = new Set(["Bricolage Grotesque"]);
-function applyFont(id) {
-  const name = FONTS[id] ? id : "Bricolage Grotesque", f = FONTS[name];
-  if (!loadedFonts.has(name)) {
-    loadedFonts.add(name);
+const FL = [
+  { id: "Bricolage Grotesque", label: "Bold modern",   w: 800, q: "",          s: 1 },
+  { id: "Pacifico",            label: "Brush script",  w: 400, q: "",          s: .85 },
+  { id: "Bebas Neue",          label: "Tall poster",   w: 400, q: "",          s: 1.25 },
+  { id: "Playfair Display",    label: "Elegant serif", w: 800, q: ":wght@800", s: .95 },
+  { id: "Press Start 2P",      label: "Retro game",    w: 400, q: "",          s: .45 },
+  { id: "Orbitron",            label: "Futuristic",    w: 800, q: ":wght@800", s: .8 },
+  { id: "Caveat",              label: "Handwritten",   w: 700, q: ":wght@700", s: 1.2 },
+  { id: "Rubik Mono One",      label: "Chunky",        w: 400, q: "",          s: .7 },
+  { id: "Abril Fatface",       label: "Fashion",       w: 400, q: "",          s: .95 },
+  { id: "Lobster",             label: "Retro script",  w: 400, q: "",          s: .95 },
+  { id: "Special Elite",       label: "Typewriter",    w: 400, q: "",          s: .75 },
+  { id: "Bungee",              label: "Signboard",     w: 400, q: "",          s: .8 }
+];
+const FM = Object.fromEntries(FL.map((f) => [f.id, f]));
+const EMOJI_FB = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+const fontLoaded = new Set(["Bricolage Grotesque"]);
+function styleFont(el, id) {
+  const f = FM[id] || FL[0];
+  if (!fontLoaded.has(f.id)) {
+    fontLoaded.add(f.id);
     const l = document.createElement("link"); l.rel = "stylesheet";
-    l.href = "https://fonts.googleapis.com/css2?family=" + name.replace(/ /g, "+") + f.q + "&display=swap";
+    l.href = "https://fonts.googleapis.com/css2?family=" + f.id.replace(/ /g, "+") + f.q + "&display=swap";
     document.head.appendChild(l);
   }
-  valueEl.style.fontFamily = '"' + name + '",' + EMOJI_FALLBACK;
-  valueEl.style.fontWeight = f.w;
-  valueEl.style.setProperty("--scale", f.s);
+  el.style.fontFamily = '"' + f.id + '",' + EMOJI_FB; el.style.fontWeight = f.w; el.style.setProperty("--s", f.s);
 }
 
-/* ---------- Files, audio and links ---------- */
-let fileUrl = "";
+/* ---------- Small helpers ---------- */
 const AUDIO = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", aac: "audio/aac" };
 const extOf = (p) => { const m = (p || "").split("?")[0].match(/\.([a-z0-9]+)$/i); return m ? m[1].toLowerCase() : ""; };
 function ytId(u) {
@@ -128,137 +241,343 @@ function ytId(u) {
   }
   return "";
 }
-function setFiles(d) {
-  const box = $("files");
-  box.replaceChildren();
-  if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = ""; }
-  const btn = (text, href, opts) => { const a = document.createElement("a"); a.textContent = text; a.href = href; Object.assign(a, opts || {}); box.appendChild(a); };
-  const media = (el) => { const w = document.createElement("div"); w.className = "media"; w.appendChild(el); box.appendChild(w); };
-  const player = (src, label) => { const a = document.createElement("audio"); a.controls = true; a.preload = "none"; a.src = src; a.setAttribute("aria-label", label); media(a); };
+let toastTimer;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 4200); }
+function ago(ms) { const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? "just now" : m < 60 ? m + "m ago" : Math.floor(m / 60) + "h ago"; }
+function left(ms) { const m = Math.max(0, Math.ceil((ms + DAY - Date.now()) / 60000)); return m < 60 ? m + "m left" : Math.floor(m / 60) + "h left"; }
+const initial = (n) => (Array.from((n || "?").trim())[0] || "?").toUpperCase();
+const dname = (u) => ((u.displayName || (u.email || "").split("@")[0] || "Someone") + "").slice(0, 40);
 
-  if (d.fileData) {
-    const ext = extOf(d.fileName);
-    fetch(d.fileData).then(r => r.blob()).then((b) => {
-      if (AUDIO[ext]) b = new Blob([b], { type: AUDIO[ext] });
-      fileUrl = URL.createObjectURL(b);
-      if (AUDIO[ext]) player(fileUrl, "Play " + (d.fileName || "audio"));
-      btn("Download " + (d.fileName || "file"), fileUrl, { download: d.fileName || "file" });
-      if (b.type === "application/pdf") btn("Open PDF", fileUrl, { target: "_blank", rel: "noopener" });
-    }).catch(() => {});
-  }
-  if (d.fileLink && /^https?:\/\//i.test(d.fileLink)) {
-    let u = null; try { u = new URL(d.fileLink); } catch (e) {}
-    if (u) {
-      const id = ytId(u);
-      if (id && /^[\w-]{6,20}$/.test(id)) {
-        const f = document.createElement("iframe");
-        f.src = "https://www.youtube-nocookie.com/embed/" + id;
-        f.title = "YouTube video player";
-        f.allow = "accelerometer; encrypted-media; picture-in-picture";
-        f.allowFullscreen = true; f.loading = "lazy"; f.referrerPolicy = "strict-origin-when-cross-origin";
-        f.style.cssText = "width:min(560px,92vw);aspect-ratio:16/9;border:0;border-radius:12px";
-        media(f);
-        btn("Open on YouTube", u.href, { target: "_blank", rel: "noopener noreferrer" });
-      } else if (AUDIO[extOf(u.pathname)]) {
-        const src = new URL(u.href);
-        if (/(^|\.)dropbox\.com$/.test(src.hostname)) { src.searchParams.delete("dl"); src.searchParams.set("raw", "1"); }
-        player(src.href, "Play audio from " + u.hostname);
-        btn("Open link (" + u.hostname + ")", u.href, { target: "_blank", rel: "noopener noreferrer" });
-      } else {
-        btn("Open link (" + u.hostname + ")", u.href, { target: "_blank", rel: "noopener noreferrer" });
-      }
-    }
-  }
+/* ---------- Fast reads: plain requests, no Firebase library needed ---------- */
+function dv(v) {
+  if (!v) return "";
+  if ("stringValue" in v) return v.stringValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("timestampValue" in v) return Date.parse(v.timestampValue);
+  return "";
 }
-
-/* ---------- Page state and drawing ---------- */
-const state = { value: "", image: "", font: "", fileData: "", fileName: "", fileLink: "", by: "", t: 0, live: false };
-const flags = { small: false, media: false, sdk: false };
-let filesKey = null, shownImage = null;
-
-function paint() {
-  applyFont(state.font);
-  const extra = !!(state.fileName || state.fileLink || state.fileData);
-  const pic = $("pic");
-  if (state.image) { if (shownImage !== state.image) { pic.src = state.image; shownImage = state.image; } pic.hidden = false; }
-  else { pic.hidden = true; pic.removeAttribute("src"); shownImage = null; }
-  if (state.value) { valueEl.textContent = state.value; valueEl.classList.remove("empty"); valueEl.hidden = false; document.title = state.value; }
-  else if (state.image || extra) { valueEl.hidden = true; }
-  else { valueEl.textContent = "Waiting for the first entry"; valueEl.classList.add("empty"); valueEl.hidden = false; }
-  const has = state.value || state.image || extra;
-  const who = state.by ? " by " + state.by : "";
-  const when = state.t ? ", " + new Date(state.t).toLocaleString() : "";
-  statusEl.textContent = has ? (state.live ? "Live. " : "") + "Updated" + who + when : (state.live ? "Live" : "Connecting");
-  updatedEl.classList.toggle("off", !state.live);
-  const key = state.fileName + "|" + state.fileLink + "|" + state.fileData.length;
-  if (key !== filesKey) { filesKey = key; setFiles(state); }
+function decode(d) { const o = { id: d.name.split("/").pop() }; for (const k in d.fields || {}) o[k] = dv(d.fields[k]); return o; }
+function normPost(o) {
+  return { id: o.id, text: o.text || "", font: o.font || "", authorUid: o.authorUid || "", authorName: o.authorName || "Someone",
+           createdAt: o.createdAt || Date.now(), likeCount: Number(o.likeCount) || 0, hasImage: !!o.hasImage, hasFile: !!o.hasFile,
+           fileName: o.fileName || "", fileLink: o.fileLink || "" };
 }
-function showBoard() { clearInterval(window.msgTimer); loaderEl.hidden = true; boardEl.hidden = false; }
-function maybeShow() {
-  if (flags.sdk || (flags.small && (state.value || state.fileName || state.fileLink || flags.media))) showBoard();
+async function restPosts() {
+  const body = { structuredQuery: {
+    from: [{ collectionId: "posts" }],
+    where: { fieldFilter: { field: { fieldPath: "createdAt" }, op: "GREATER_THAN", value: { timestampValue: new Date(Date.now() - DAY).toISOString() } } },
+    orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }], limit: 50 } };
+  const r = await fetch(DOCS + ":runQuery?key=" + cfg.apiKey, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store" });
+  if (!r.ok) throw new Error("http " + r.status);
+  return (await r.json()).filter((x) => x.document).map((x) => normPost(decode(x.document)));
 }
-function saveCache() {
-  try { localStorage.setItem("lastValue", JSON.stringify({ value: state.value, image: state.image, font: state.font })); } catch (e) {}
-}
-
-/* 1. Show the last value instantly on repeat visits */
-try {
-  const c = JSON.parse(localStorage.getItem("lastValue") || "null");
-  if (c && (c.value || c.image)) {
-    state.value = c.value || ""; state.image = c.image || ""; state.font = c.font || "";
-    paint(); statusEl.textContent = "Checking for updates"; showBoard();
-  }
-} catch (e) {}
-
-/* 2. Fast first load: plain requests, no Firebase library needed yet */
-const base = "https://firestore.googleapis.com/v1/projects/" + cfg.projectId + "/databases/(default)/documents/display/current";
-async function getFields(names) {
-  const r = await fetch(base + "?key=" + cfg.apiKey + names.map(n => "&mask.fieldPaths=" + n).join(""), { cache: "no-store" });
+async function restMedia(id) {
+  const r = await fetch(DOCS + "/posts/" + id + "/media/main?key=" + cfg.apiKey, { cache: "no-store" });
   if (r.status === 404) return {};
   if (!r.ok) throw new Error("http " + r.status);
-  return (await r.json()).fields || {};
+  return decode(await r.json());
 }
-const sv = (f, k) => (f[k] && f[k].stringValue) || "";
 
-const small = getFields(["value", "font", "updatedAt", "updatedByName", "fileName", "fileLink"]).then((f) => {
-  if (flags.sdk) return;
-  state.value = sv(f, "value"); state.font = sv(f, "font"); state.by = sv(f, "updatedByName");
-  state.fileName = sv(f, "fileName"); state.fileLink = sv(f, "fileLink");
-  state.t = f.updatedAt && f.updatedAt.timestampValue ? Date.parse(f.updatedAt.timestampValue) : 0;
-  flags.small = true; paint(); maybeShow();
-});
-const heavy = getFields(["image", "fileData"]).then((f) => {
-  if (flags.sdk) return;
-  state.image = sv(f, "image"); state.fileData = sv(f, "fileData");
-  flags.media = true; paint(); maybeShow();
-  if (flags.small) saveCache();
-});
+/* ---------- State ---------- */
+let allPosts = [], byId = new Map(), S = null, isReal = false, isAdmin = false, me = null;
+const cards = new Map(), mediaCache = new Map(), liked = new Set(), checked = new Set();
+let likedFor = "", sdkResolve;
+const sdkReady = new Promise((res, rej) => { sdkResolve = res; setTimeout(() => {}, 0); window.__sdkReject = rej; });
+sdkReady.catch(() => {});
 
-/* 3. Then switch on live updates (loads the Firebase library after the page is already showing) */
-async function startLive() {
+function showApp() { clearInterval(window.msgTimer); $("loader").hidden = true; $("app").hidden = false; }
+
+/* ---------- Media inside a post ---------- */
+function attachLink(box, url) {
+  if (!/^https?:\/\//i.test(url)) return;
+  let u = null; try { u = new URL(url); } catch (e) {}
+  if (!u) return;
+  const btn = (text, href) => { const a = document.createElement("a"); a.className = "btn"; a.textContent = text; a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; box.appendChild(a); };
+  const id = ytId(u);
+  if (id && /^[\w-]{6,20}$/.test(id)) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "yt"; b.setAttribute("aria-label", "Play YouTube video");
+    b.style.backgroundImage = 'url("https://i.ytimg.com/vi/' + id + '/hqdefault.jpg")';
+    const s = document.createElement("span"); s.textContent = "\u25B6"; b.appendChild(s);
+    b.onclick = () => { const f = document.createElement("iframe"); f.className = "ytf"; f.title = "YouTube video player";
+      f.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1"; f.allow = "autoplay; encrypted-media; picture-in-picture"; f.allowFullscreen = true; b.replaceWith(f); };
+    box.appendChild(b);
+  } else if (AUDIO[extOf(u.pathname)]) {
+    const src = new URL(u.href);
+    if (/(^|\.)dropbox\.com$/.test(src.hostname)) { src.searchParams.delete("dl"); src.searchParams.set("raw", "1"); }
+    const a = document.createElement("audio"); a.controls = true; a.preload = "none"; a.src = src.href; a.setAttribute("aria-label", "Play audio from " + u.hostname); box.appendChild(a);
+    btn("Open link (" + u.hostname + ")", u.href);
+  } else { btn("Open link (" + u.hostname + ")", u.href); }
+}
+function attachFile(box, name, data) {
+  const ext = extOf(name);
+  fetch(data).then((r) => r.blob()).then((b) => {
+    if (AUDIO[ext]) b = new Blob([b], { type: AUDIO[ext] });
+    const url = URL.createObjectURL(b);
+    if (AUDIO[ext]) { const a = document.createElement("audio"); a.controls = true; a.preload = "none"; a.src = url; a.setAttribute("aria-label", "Play " + (name || "audio")); box.appendChild(a); }
+    const dl = document.createElement("a"); dl.className = "btn"; dl.textContent = "Download " + (name || "file"); dl.href = url; dl.download = name || "file"; box.appendChild(dl);
+    if (b.type === "application/pdf") { const o = document.createElement("a"); o.className = "btn"; o.textContent = "Open PDF"; o.href = url; o.target = "_blank"; o.rel = "noopener"; box.appendChild(o); }
+  }).catch(() => {});
+}
+async function loadMedia(c, p) {
+  let m = mediaCache.get(p.id);
+  if (!m) { try { m = await restMedia(p.id); mediaCache.set(p.id, m); } catch (e) { m = null; } }
+  c.ibox.replaceChildren();
+  if (!m) { const t = document.createElement("p"); t.className = "sub"; t.style.padding = "0 16px 10px"; t.textContent = "Couldn't load the attachment."; c.ibox.appendChild(t); return; }
+  if (m.image) { const im = document.createElement("img"); im.src = m.image; im.alt = "Photo posted by " + p.authorName; im.decoding = "async"; c.ibox.appendChild(im); }
+  if (m.fileData) attachFile(c.mbox, p.fileName, m.fileData);
+}
+const io = new IntersectionObserver((es) => {
+  es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); const c = cards.get(e.target.dataset.id); const p = c && byId.get(c.id); if (c && p) loadMedia(c, p); } });
+}, { rootMargin: "400px" });
+
+/* ---------- Post cards ---------- */
+function makeCard(p) {
+  const el = document.createElement("article"); el.className = "card post"; el.dataset.id = p.id;
+  el.innerHTML = '<div class="ph"><div class="av" aria-hidden="true"><b></b></div><div class="who"><strong></strong><span class="sub"></span></div><button type="button" class="ghost del" hidden>Delete</button></div>' +
+    '<div class="txt" hidden></div><div class="ibox"></div><div class="mbox"></div>' +
+    '<div class="foot"><button type="button" class="like" aria-pressed="false" aria-label="Like"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg><span class="cnt">0</span></button></div>';
+  const c = { id: p.id, el, av: el.querySelector(".av b"), name: el.querySelector("strong"), sub: el.querySelector(".sub"), del: el.querySelector(".del"),
+              txt: el.querySelector(".txt"), ibox: el.querySelector(".ibox"), mbox: el.querySelector(".mbox"), like: el.querySelector(".like"), cnt: el.querySelector(".cnt"), busy: false };
+  if (p.text) { c.txt.textContent = p.text; c.txt.hidden = false; styleFont(c.txt, p.font); }
+  if (p.fileLink) attachLink(c.mbox, p.fileLink);
+  if (p.hasImage) { const sk = document.createElement("div"); sk.className = "sk"; c.ibox.appendChild(sk); }
+  if (p.hasImage || p.hasFile) io.observe(el);
+  c.like.addEventListener("animationend", () => c.like.classList.remove("pop"), true);
+  c.like.onclick = () => toggleLike(c);
+  c.del.onclick = () => deletePost(c.id);
+  return c;
+}
+function paintCard(c) {
+  const p = byId.get(c.id); if (!p) return;
+  c.name.textContent = p.authorName; c.av.textContent = initial(p.authorName);
+  c.sub.textContent = ago(p.createdAt) + " \u00B7 " + left(p.createdAt);
+  const on = liked.has(c.id);
+  c.like.setAttribute("aria-pressed", String(on)); c.like.setAttribute("aria-label", (on ? "Unlike" : "Like") + ", " + p.likeCount + " likes");
+  c.cnt.textContent = p.likeCount;
+  c.del.hidden = !(isReal && me && (p.authorUid === me.uid || isAdmin));
+}
+function renderFeed() {
+  const live = allPosts.filter((p) => Date.now() - p.createdAt < DAY);
+  const ids = new Set(live.map((p) => p.id));
+  for (const [id, c] of cards) if (!ids.has(id)) { io.unobserve(c.el); c.el.remove(); cards.delete(id); }
+  const feed = $("feed");
+  live.forEach((p, i) => {
+    let c = cards.get(p.id);
+    if (!c) { c = makeCard(p); cards.set(p.id, c); }
+    paintCard(c);
+    if (feed.children[i] !== c.el) feed.insertBefore(c.el, feed.children[i] || null);
+  });
+  $("empty").hidden = live.length > 0;
+}
+function setPosts(list) { allPosts = list; byId = new Map(list.map((p) => [p.id, p])); renderFeed(); }
+
+/* ---------- Likes (anyone can like; visitors get a private anonymous ID on their first like) ---------- */
+async function fetchLiked() {
+  if (!S || !S.auth.currentUser) return;
+  const uid = S.auth.currentUser.uid;
+  if (likedFor !== uid) { liked.clear(); checked.clear(); likedFor = uid; }
+  const todo = allPosts.filter((p) => p.likeCount > 0 && !checked.has(p.id));
+  todo.forEach((p) => checked.add(p.id));
+  await Promise.all(todo.map((p) => S.getDoc(S.doc(S.db, "posts", p.id, "likes", uid)).then((s) => { if (s.exists()) liked.add(p.id); }).catch(() => checked.delete(p.id))));
+  cards.forEach(paintCard);
+}
+async function toggleLike(c) {
+  if (c.busy) return; c.busy = true;
   try {
-    const [{ initializeApp }, { getFirestore, doc, onSnapshot }] = await Promise.all([
-      import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
-      import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js")
-    ]);
-    onSnapshot(doc(getFirestore(initializeApp(cfg)), "display", "current"), (snap) => {
-      const d = snap.data() || {};
-      state.value = d.value || ""; state.image = d.image || ""; state.font = d.font || "";
-      state.fileData = d.fileData || ""; state.fileName = d.fileName || ""; state.fileLink = d.fileLink || "";
-      state.by = d.updatedByName || ""; state.t = d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : 0;
-      state.live = true; flags.sdk = true;
-      paint(); showBoard(); saveCache();
-    }, () => {
-      state.live = false; paint();
-      statusEl.textContent = "Can't reach the server. Check your connection.";
-      showBoard();
-    });
-  } catch (e) {
-    statusEl.textContent = "Can't reach the server. Check your connection.";
-    showBoard();
-  }
+    const SS = await sdkReady;
+    let u = SS.auth.currentUser;
+    if (!u) {
+      try { await SS.signInAnonymously(SS.auth); } catch (e) { toast("Likes aren't switched on yet. The site owner needs to enable Anonymous sign-in in Firebase."); return; }
+      u = SS.auth.currentUser; await fetchLiked();
+    }
+    const was = liked.has(c.id);
+    const likeRef = SS.doc(SS.db, "posts", c.id, "likes", u.uid), postRef = SS.doc(SS.db, "posts", c.id);
+    const b = SS.writeBatch(SS.db);
+    if (was) { b.delete(likeRef); b.update(postRef, { likeCount: SS.increment(-1) }); liked.delete(c.id); }
+    else { b.set(likeRef, { createdAt: SS.serverTimestamp() }); b.update(postRef, { likeCount: SS.increment(1) }); liked.add(c.id); c.like.classList.add("pop"); }
+    paintCard(c);
+    try { await b.commit(); }
+    catch (err) { if (was) liked.add(c.id); else liked.delete(c.id); checked.delete(c.id); await fetchLiked(); paintCard(c); toast("Couldn't update your like. Try again."); }
+  } catch (e) { toast("Couldn't reach the server. Try again."); }
+  finally { c.busy = false; }
 }
-Promise.allSettled([small, heavy]).then(startLive);
+async function deletePost(id) {
+  if (!confirm("Delete this post?")) return;
+  try {
+    const SS = await sdkReady, b = SS.writeBatch(SS.db);
+    b.delete(SS.doc(SS.db, "posts", id, "media", "main")); b.delete(SS.doc(SS.db, "posts", id));
+    await b.commit();
+  } catch (e) { toast("Couldn't delete that post."); }
+}
+
+/* ---------- Sign up / sign in ---------- */
+const AUTH_ERR = {
+  "auth/email-already-in-use": "That email already has an account. Use Sign in.",
+  "auth/credential-already-in-use": "That email already has an account. Use Sign in.",
+  "auth/weak-password": "The password needs at least 6 characters.",
+  "auth/invalid-email": "That email doesn't look right.",
+  "auth/invalid-credential": "Wrong email or password.",
+  "auth/user-not-found": "Wrong email or password.",
+  "auth/wrong-password": "Wrong email or password.",
+  "auth/operation-not-allowed": "Sign-ups are switched off in Firebase right now.",
+  "auth/network-request-failed": "No connection. Try again.",
+  "auth/too-many-requests": "Too many tries. Wait a minute and try again."
+};
+let mode = "up", authBusy = false;
+function amsg(t, k) { const m = $("amsg"); m.textContent = t; m.className = "msg " + (k === undefined ? "err" : k); }
+function setMode(m) {
+  mode = m; const up = m === "up";
+  $("tabUp").setAttribute("aria-pressed", up); $("tabIn").setAttribute("aria-pressed", !up);
+  $("authTitle").textContent = up ? "Join in" : "Welcome back";
+  $("ahint").textContent = up ? "Create an account to post updates. You don't need one to like posts." : "Sign in to post updates.";
+  $("nameRow").hidden = !up; $("aforgot").hidden = up;
+  $("asubmit").textContent = up ? "Create account" : "Sign in";
+  $("apass").autocomplete = up ? "new-password" : "current-password";
+  amsg("", "");
+}
+$("dot").onclick = () => { setMode("up"); $("auth").showModal(); };
+$("aclose").onclick = () => $("auth").close();
+$("auth").addEventListener("click", (e) => { if (e.target === $("auth")) $("auth").close(); });
+$("tabUp").onclick = () => setMode("up"); $("tabIn").onclick = () => setMode("in");
+$("authForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); if (authBusy) return;
+  const name = $("aname").value.trim(), email = $("aemail").value.trim(), pw = $("apass").value;
+  if (mode === "up" && !name) return amsg("Add a name so people can see who posted.");
+  if (!email || !pw) return amsg("Enter your email and password.");
+  authBusy = true; $("asubmit").disabled = true; amsg("Please wait...", "");
+  try {
+    let SS; try { SS = await sdkReady; } catch (e2) { amsg("Couldn't load the sign-in service. Check your connection and refresh."); return; }
+    if (mode === "up") {
+      const cur = SS.auth.currentUser;
+      const cred = cur && cur.isAnonymous ? await SS.linkWithCredential(cur, SS.EmailAuthProvider.credential(email, pw)) : await SS.createUserWithEmailAndPassword(SS.auth, email, pw);
+      await SS.updateProfile(cred.user, { displayName: name });
+      await cred.user.getIdToken(true);
+    } else { await SS.signInWithEmailAndPassword(SS.auth, email, pw); }
+    authUi(SS.auth.currentUser); $("auth").close(); $("authForm").reset();
+    toast(mode === "up" ? "Welcome! You can post now." : "Signed in.");
+  } catch (err) { amsg(AUTH_ERR[err && err.code] || "Something went wrong. Try again."); }
+  finally { authBusy = false; $("asubmit").disabled = false; }
+});
+$("aforgot").onclick = async () => {
+  const email = $("aemail").value.trim(); if (!email) return amsg("Type your email above first.");
+  try { const SS = await sdkReady; await SS.sendPasswordResetEmail(SS.auth, email); amsg("If that email has an account, a reset link is on its way.", "ok"); }
+  catch (err) { amsg(AUTH_ERR[err && err.code] || "Couldn't send the reset email."); }
+};
+$("signout").onclick = async () => { try { const SS = await sdkReady; await SS.signOut(SS.auth); toast("Signed out."); } catch (e) {} };
+function authUi(user) {
+  me = user; isReal = !!user && !user.isAnonymous;
+  isAdmin = isReal && ADMINS.includes((user.email || "").toLowerCase());
+  $("dot").hidden = isReal; $("composer").hidden = !isReal;
+  if (isReal) $("postingAs").textContent = dname(user);
+  try { if (isReal) localStorage.setItem("su", "1"); else localStorage.removeItem("su"); } catch (e) {}
+  cards.forEach(paintCard); fetchLiked();
+}
+
+/* ---------- Composer ---------- */
+const EMOJI = {
+  "😀": "😀 😃 😄 😁 😆 😅 😂 🤣 🥲 ☺️ 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🫡 🤭 🫢 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 🤡 💩 👻 💀 ☠️ 👽 👾 🤖 🎃",
+  "👋": "👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 💪 🦾 🧠 👀 👁️ 👅 👄 👶 🧒 👦 👧 🧑 👨 👩 🧓 👴 👵 👮 🕵️ 💂 👷 🤴 👸 🧙 🧚 🧛 🧜 🧝 🦸 🦹 🥷 🎅 🤶",
+  "❤️": "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 💕 💞 💓 💗 💖 💘 💝 ✨ ⭐ 🌟 💫 ⚡ 🔥 💥 💯 ✅ ❌ ⭕ ❗ ❓ ⚠️ 🚫 ♻️ ➕ ➖ ✖️ ➡️ ⬅️ ⬆️ ⬇️ 🔔 🔕 🎵 🎶 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🟥 🟧 🟨 🟩 🟦 🟪 ⬛ ⬜ ♠️ ♥️ ♦️ ♣️ 🔱 ⚜️ ☮️ ☯️ ♾️ 🆗 🆕 🆒 🆓 🔝 🔜",
+  "🐶": "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐔 🐧 🐦 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🕷️ 🐢 🐍 🦎 🐙 🦑 🦀 🐠 🐟 🐬 🐳 🦈 🐊 🐘 🦒 🦓 🦍 🐪 🐑 🐐 🦌 🦜 🦚 🌸 🌹 🌺 🌻 🌼 🌷 🌱 🌲 🌳 🌴 🌵 🍀 🍁 🍂 🌾 🌍 🌙 ☀️ ⛅ ☁️ 🌈 ❄️ ☔ 🌊",
+  "🍎": "🍎 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🍆 🥕 🌽 🌶️ 🥔 🍞 🥐 🧀 🍳 🥞 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🥗 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍘 🍦 🍧 🍩 🍪 🎂 🍰 🧁 🍫 🍬 🍭 🍯 ☕ 🍵 🧋 🥤 🍺 🍷 🥂 🍸 🍹",
+  "⚽": "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🥊 🏏 🏆 🥇 🥈 🥉 🎯 🎮 🎲 🧩 🎨 🎬 🎤 🎧 🎸 🎹 🥁 🎺 🎻 🎭 🎪 🎉 🎊 🎈 🎁 🚗 🚕 🚌 🚓 🚑 🚒 🏍️ 🚲 🛵 ✈️ 🚀 🚁 ⛵ 🚢 🚂 🏠 🏢 🏫 🏥 🏪 ⛪ 🕌 🛕 🗼 🗽 🏖️ 🏔️ ⛺ 🌅 🌃",
+  "📱": "📱 💻 ⌨️ 🖥️ 🖨️ 📷 📸 🎥 📺 📻 ⏰ ⌚ 💡 🔦 🔋 🔌 💰 💵 💳 💎 🔑 🔒 🔓 🔨 🔧 ⚙️ 🧲 💊 💉 🩺 🧪 🔬 🔭 📚 📖 📝 ✏️ 🖊️ 📌 📎 ✂️ 📦 📫 📢 📣 🔍 🧹 🧺 🛒 🎓 👑 👓 🕶️ 👔 👗 👟 👜 🎒 💄 🧸 🪔 🕯️"
+};
+function showGrid(key) {
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.k === key));
+  $("grid").replaceChildren(...EMOJI[key].split(" ").map((e) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = e; b.setAttribute("aria-label", "Insert " + e);
+    b.onclick = () => { const t = $("ptext"); t.setRangeText(e, t.selectionStart, t.selectionEnd, "end"); t.focus(); count(); };
+    return b;
+  }));
+}
+Object.keys(EMOJI).forEach((k) => { const b = document.createElement("button"); b.type = "button"; b.dataset.k = k; b.textContent = k; b.setAttribute("role", "tab"); b.onclick = () => showGrid(k); $("tabs").appendChild(b); });
+showGrid("😀");
+$("pemoji").onclick = () => { const open = $("picker").hidden; $("picker").hidden = !open; $("pemoji").setAttribute("aria-expanded", open); };
+FL.forEach((f) => { const o = document.createElement("option"); o.value = f.id; o.textContent = f.label; $("pfont").appendChild(o); });
+$("pfont").onchange = () => styleFont($("ptext"), $("pfont").value);
+function count() { $("pcount").textContent = $("ptext").value.length + "/280"; }
+$("ptext").addEventListener("input", count);
+function pmsg(t, k) { const m = $("pmsg"); m.textContent = t; m.className = "msg " + (k || "err"); }
+
+let img = "", docData = "", docName = "";
+function renderAttach() {
+  const box = $("attach"); box.replaceChildren();
+  const chip = (child, label, onRemove) => {
+    const d = document.createElement("div"); d.className = "chip"; if (child) d.appendChild(child);
+    const s = document.createElement("span"); s.textContent = label; d.appendChild(s);
+    const b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.textContent = "Remove"; b.onclick = onRemove; d.appendChild(b); box.appendChild(d);
+  };
+  if (img) { const t = document.createElement("img"); t.src = img; t.alt = "Selected photo"; chip(t, "Photo ready", () => { img = ""; renderAttach(); }); }
+  if (docData) chip(null, docName + " (" + Math.round(docData.length * 0.75 / 1024) + " KB)", () => { docData = ""; docName = ""; renderAttach(); });
+}
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); res(im); }; im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("decode")); }; im.src = url;
+  });
+}
+async function compress(file) {   // keeps photos small so the feed loads fast (about 300 KB)
+  const im = await loadImage(file); let max = 1080, q = 0.8;
+  for (let n = 0; n < 10; n++) {
+    const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    const out = c.toDataURL("image/jpeg", q); if (out.length < 300000) return out;
+    max = Math.round(max * 0.82); q = Math.max(0.5, q - 0.05);
+  }
+  throw new Error("big");
+}
+$("pimg").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  pmsg("Preparing photo...", "");
+  try { img = await compress(f); renderAttach(); pmsg("", ""); } catch (err) { pmsg("Couldn't read that photo. Try a JPG or PNG."); }
+});
+$("pdoc").addEventListener("change", (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { if (r.result.length > 600000) pmsg("That file is too big (about 440 KB is the limit). Use a link instead."); else { docData = r.result; docName = f.name.slice(0, 120); renderAttach(); pmsg("", ""); } };
+  r.onerror = () => pmsg("Couldn't read that file."); r.readAsDataURL(f);
+});
+$("pbtn").onclick = async () => {
+  const text = $("ptext").value.trim(), link = $("plink").value.trim();
+  if (!text && !img && !docData && !link) return pmsg("Write something or add a photo, file or link first.");
+  if (link && !/^https?:\/\//i.test(link)) return pmsg("The link must start with http:// or https://");
+  $("pbtn").disabled = true; pmsg("Posting...", "");
+  try {
+    const SS = await sdkReady, u = SS.auth.currentUser;
+    if (!u || u.isAnonymous) return pmsg("Please sign in to post.");
+    const ref = SS.doc(SS.collection(SS.db, "posts")), b = SS.writeBatch(SS.db);
+    b.set(ref, { text, font: $("pfont").value, authorUid: u.uid, authorName: dname(u), createdAt: SS.serverTimestamp(), expireAt: SS.Timestamp.fromMillis(Date.now() + DAY),
+                 likeCount: 0, hasImage: !!img, hasFile: !!docData, fileName: docName, fileLink: link });
+    if (img || docData) { b.set(SS.doc(SS.db, "posts", ref.id, "media", "main"), { image: img, fileData: docData }); mediaCache.set(ref.id, { image: img, fileData: docData }); }
+    await b.commit();
+    $("ptext").value = ""; $("plink").value = ""; img = ""; docData = ""; docName = ""; renderAttach(); count(); $("picker").hidden = true;
+    pmsg("Posted! It will stay up for 24 hours.", "ok");
+  } catch (err) { pmsg("Couldn't post. Check your connection and that you're signed in."); }
+  finally { $("pbtn").disabled = false; }
+};
+
+/* ---------- Start: show posts fast, then switch on live updates and sign-in ---------- */
+async function startSdk() {
+  try {
+    const G = "https://www.gstatic.com/firebasejs/10.14.1/";
+    const [A, F, U] = await Promise.all([import(G + "firebase-app.js"), import(G + "firebase-firestore.js"), import(G + "firebase-auth.js")]);
+    const app = A.initializeApp(cfg), db = F.getFirestore(app), auth = U.getAuth(app);
+    S = { ...F, ...U, db, auth };
+    const q = F.query(F.collection(db, "posts"), F.where("createdAt", ">", F.Timestamp.fromMillis(Date.now() - DAY)), F.orderBy("createdAt", "desc"), F.limit(50));
+    F.onSnapshot(q, (snap) => {
+      setPosts(snap.docs.map((d) => { const x = d.data({ serverTimestamps: "estimate" });
+        return normPost({ ...x, id: d.id, createdAt: x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : Date.now() }); }));
+      showApp(); fetchLiked();
+    }, () => { showApp(); toast("Live updates paused. Refresh to reconnect."); });
+    U.onAuthStateChanged(auth, (user) => authUi(user));
+    sdkResolve(S);
+  } catch (e) { showApp(); if (window.__sdkReject) window.__sdkReject(e); }
+}
+restPosts().then((list) => { setPosts(list); showApp(); }).catch(() => {}).finally(() => startSdk());
+setInterval(renderFeed, 60000);
 </script>
 </body>
 </html>
