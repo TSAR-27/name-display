@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Now showing</title>
+<link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js">
-<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap"></noscript>
 <style>
   :root { --bg:#E9EEF2; --ink:#14202B; --muted:#5A6B79; --accent:#0F6B5C; --accent2:#E8A33D; --track:#CBD6DE; }
   @media (prefers-color-scheme: dark) { :root { --bg:#0F1A22; --ink:#EAF1F5; --muted:#8FA3B3; --accent:#4FD1B5; --accent2:#F2B65A; --track:#223441; } }
@@ -19,6 +19,8 @@
   .label { color:var(--muted); font-size:1.1rem; margin:0 0 .5rem; }
   #value { font-weight:800; font-size:calc(clamp(3rem, 16vw, 11rem) * var(--scale, 1)); line-height:1.05; margin:0; word-break:break-word; max-width:100%; }
   .files { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:1.5rem; }
+  .files .media { flex-basis:100%; display:flex; justify-content:center; }
+  .files audio { width:min(440px, 92vw); }
   .files a { background:var(--accent); color:#fff; padding:.8rem 1.3rem; border-radius:10px; text-decoration:none; font-weight:700; font-size:1.05rem; word-break:break-word; }
   @media (prefers-color-scheme: dark) { .files a { color:#06231D; } }
   .files a:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
@@ -64,23 +66,25 @@
   </div>
 
 <script>
-  // Fun loading messages, shown while we wait for the first result
   const lines = ["Waking up the server", "Chasing the data across the cloud", "Polishing the pixels", "Teaching the hamsters to run faster", "Almost there"];
   let i = 0;
   window.msgTimer = setInterval(() => { i = (i + 1) % lines.length; document.getElementById("msg").textContent = lines[i]; }, 1800);
 </script>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js";
+/* Same Firebase project settings as firebase-config.js (safe to be public) */
+const cfg = {
+  apiKey: "AIzaSyDWyPPTqqIBbKDKvOQLOUMHGK4Y70gtfH8",
+  authDomain: "name-display-1a804.firebaseapp.com",
+  projectId: "name-display-1a804",
+  storageBucket: "name-display-1a804.firebasestorage.app",
+  messagingSenderId: "112315066347",
+  appId: "1:112315066347:web:fff3d15e827b3e6edf1bae"
+};
+const $ = (id) => document.getElementById(id);
+const valueEl = $("value"), updatedEl = $("updated"), statusEl = $("status"), loaderEl = $("loader"), boardEl = $("board");
 
-const valueEl = document.getElementById("value");
-const updatedEl = document.getElementById("updated");
-const statusEl = document.getElementById("status");
-const loaderEl = document.getElementById("loader");
-const boardEl = document.getElementById("board");
-
+/* ---------- Typography ---------- */
 const FONTS = {
   "Bricolage Grotesque": { w: 800, q: "",          s: 1 },
   "Pacifico":            { w: 400, q: "",          s: .85 },
@@ -98,7 +102,7 @@ const FONTS = {
 const EMOJI_FALLBACK = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 const loadedFonts = new Set(["Bricolage Grotesque"]);
 function applyFont(id) {
-  const f = FONTS[id] || FONTS["Bricolage Grotesque"], name = FONTS[id] ? id : "Bricolage Grotesque";
+  const name = FONTS[id] ? id : "Bricolage Grotesque", f = FONTS[name];
   if (!loadedFonts.has(name)) {
     loadedFonts.add(name);
     const l = document.createElement("link"); l.rel = "stylesheet";
@@ -110,58 +114,151 @@ function applyFont(id) {
   valueEl.style.setProperty("--scale", f.s);
 }
 
-function showBoard() { clearInterval(window.msgTimer); loaderEl.hidden = true; boardEl.hidden = false; }
+/* ---------- Files, audio and links ---------- */
 let fileUrl = "";
+const AUDIO = { mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", aac: "audio/aac" };
+const extOf = (p) => { const m = (p || "").split("?")[0].match(/\.([a-z0-9]+)$/i); return m ? m[1].toLowerCase() : ""; };
+function ytId(u) {
+  const h = u.hostname.replace(/^www\./, "");
+  if (h === "youtu.be") return u.pathname.slice(1).split("/")[0];
+  if (h === "youtube.com" || h === "m.youtube.com" || h === "music.youtube.com") {
+    if (u.pathname === "/watch") return u.searchParams.get("v") || "";
+    const m = u.pathname.match(/^\/(embed|shorts)\/([\w-]+)/);
+    return m ? m[2] : "";
+  }
+  return "";
+}
 function setFiles(d) {
-  const box = document.getElementById("files");
+  const box = $("files");
   box.replaceChildren();
   if (fileUrl) { URL.revokeObjectURL(fileUrl); fileUrl = ""; }
-  const add = (text, href, opts) => { const a = document.createElement("a"); a.textContent = text; a.href = href; Object.assign(a, opts || {}); box.appendChild(a); return a; };
+  const btn = (text, href, opts) => { const a = document.createElement("a"); a.textContent = text; a.href = href; Object.assign(a, opts || {}); box.appendChild(a); };
+  const media = (el) => { const w = document.createElement("div"); w.className = "media"; w.appendChild(el); box.appendChild(w); };
+  const player = (src, label) => { const a = document.createElement("audio"); a.controls = true; a.preload = "none"; a.src = src; a.setAttribute("aria-label", label); media(a); };
+
   if (d.fileData) {
+    const ext = extOf(d.fileName);
     fetch(d.fileData).then(r => r.blob()).then((b) => {
+      if (AUDIO[ext]) b = new Blob([b], { type: AUDIO[ext] });
       fileUrl = URL.createObjectURL(b);
-      add("Download " + (d.fileName || "file"), fileUrl, { download: d.fileName || "file" });
-      if (b.type === "application/pdf") add("Open PDF", fileUrl, { target: "_blank", rel: "noopener" });
+      if (AUDIO[ext]) player(fileUrl, "Play " + (d.fileName || "audio"));
+      btn("Download " + (d.fileName || "file"), fileUrl, { download: d.fileName || "file" });
+      if (b.type === "application/pdf") btn("Open PDF", fileUrl, { target: "_blank", rel: "noopener" });
     }).catch(() => {});
   }
   if (d.fileLink && /^https?:\/\//i.test(d.fileLink)) {
-    let host = ""; try { host = new URL(d.fileLink).hostname; } catch (e) {}
-    add("Open link" + (host ? " (" + host + ")" : ""), d.fileLink, { target: "_blank", rel: "noopener noreferrer" });
+    let u = null; try { u = new URL(d.fileLink); } catch (e) {}
+    if (u) {
+      const id = ytId(u);
+      if (id && /^[\w-]{6,20}$/.test(id)) {
+        const f = document.createElement("iframe");
+        f.src = "https://www.youtube-nocookie.com/embed/" + id;
+        f.title = "YouTube video player";
+        f.allow = "accelerometer; encrypted-media; picture-in-picture";
+        f.allowFullscreen = true; f.loading = "lazy"; f.referrerPolicy = "strict-origin-when-cross-origin";
+        f.style.cssText = "width:min(560px,92vw);aspect-ratio:16/9;border:0;border-radius:12px";
+        media(f);
+        btn("Open on YouTube", u.href, { target: "_blank", rel: "noopener noreferrer" });
+      } else if (AUDIO[extOf(u.pathname)]) {
+        const src = new URL(u.href);
+        if (/(^|\.)dropbox\.com$/.test(src.hostname)) { src.searchParams.delete("dl"); src.searchParams.set("raw", "1"); }
+        player(src.href, "Play audio from " + u.hostname);
+        btn("Open link (" + u.hostname + ")", u.href, { target: "_blank", rel: "noopener noreferrer" });
+      } else {
+        btn("Open link (" + u.hostname + ")", u.href, { target: "_blank", rel: "noopener noreferrer" });
+      }
+    }
   }
 }
 
-function render(value, image, font, stamp, extra) {
-  const pic = document.getElementById("pic");
-  applyFont(font);
-  if (image) { pic.src = image; pic.hidden = false; } else { pic.hidden = true; pic.removeAttribute("src"); }
-  if (value) { valueEl.textContent = value; valueEl.classList.remove("empty"); document.title = value; valueEl.hidden = false; }
-  else if (image || extra) { valueEl.hidden = true; }
+/* ---------- Page state and drawing ---------- */
+const state = { value: "", image: "", font: "", fileData: "", fileName: "", fileLink: "", by: "", t: 0, live: false };
+const flags = { small: false, media: false, sdk: false };
+let filesKey = null, shownImage = null;
+
+function paint() {
+  applyFont(state.font);
+  const extra = !!(state.fileName || state.fileLink || state.fileData);
+  const pic = $("pic");
+  if (state.image) { if (shownImage !== state.image) { pic.src = state.image; shownImage = state.image; } pic.hidden = false; }
+  else { pic.hidden = true; pic.removeAttribute("src"); shownImage = null; }
+  if (state.value) { valueEl.textContent = state.value; valueEl.classList.remove("empty"); valueEl.hidden = false; document.title = state.value; }
+  else if (state.image || extra) { valueEl.hidden = true; }
   else { valueEl.textContent = "Waiting for the first entry"; valueEl.classList.add("empty"); valueEl.hidden = false; }
-  statusEl.textContent = stamp;
+  const has = state.value || state.image || extra;
+  const who = state.by ? " by " + state.by : "";
+  const when = state.t ? ", " + new Date(state.t).toLocaleString() : "";
+  statusEl.textContent = has ? (state.live ? "Live. " : "") + "Updated" + who + when : (state.live ? "Live" : "Connecting");
+  updatedEl.classList.toggle("off", !state.live);
+  const key = state.fileName + "|" + state.fileLink + "|" + state.fileData.length;
+  if (key !== filesKey) { filesKey = key; setFiles(state); }
+}
+function showBoard() { clearInterval(window.msgTimer); loaderEl.hidden = true; boardEl.hidden = false; }
+function maybeShow() {
+  if (flags.sdk || (flags.small && (state.value || state.fileName || state.fileLink || flags.media))) showBoard();
+}
+function saveCache() {
+  try { localStorage.setItem("lastValue", JSON.stringify({ value: state.value, image: state.image, font: state.font })); } catch (e) {}
 }
 
-// Show the last value straight away on repeat visits, then refresh it live
+/* 1. Show the last value instantly on repeat visits */
 try {
-  const cached = JSON.parse(localStorage.getItem("lastValue") || "null");
-  if (cached && (cached.value || cached.image)) { render(cached.value, cached.image, cached.font, "Checking for updates"); showBoard(); }
+  const c = JSON.parse(localStorage.getItem("lastValue") || "null");
+  if (c && (c.value || c.image)) {
+    state.value = c.value || ""; state.image = c.image || ""; state.font = c.font || "";
+    paint(); statusEl.textContent = "Checking for updates"; showBoard();
+  }
 } catch (e) {}
 
-const db = getFirestore(initializeApp(firebaseConfig));
-onSnapshot(doc(db, "display", "current"), (snap) => {
-  const data = snap.data() || {};
-  const t = data.updatedAt && data.updatedAt.toDate ? data.updatedAt.toDate() : null;
-  const who = data.updatedByName ? " by " + data.updatedByName : "";
-  const extra = !!(data.fileData || data.fileLink);
-  render(data.value, data.image, data.font, (data.value || data.image || extra) ? "Live. Updated" + who + (t ? ", " + t.toLocaleString() : "") : "Live", extra);
-  setFiles(data);
-  try { localStorage.setItem("lastValue", JSON.stringify({ value: data.value || "", image: data.image || "", font: data.font || "" })); } catch (e) {}
-  updatedEl.classList.remove("off");
-  showBoard();
-}, () => {
-  statusEl.textContent = "Can't reach the server. Check your connection.";
-  updatedEl.classList.add("off");
-  showBoard();
+/* 2. Fast first load: plain requests, no Firebase library needed yet */
+const base = "https://firestore.googleapis.com/v1/projects/" + cfg.projectId + "/databases/(default)/documents/display/current";
+async function getFields(names) {
+  const r = await fetch(base + "?key=" + cfg.apiKey + names.map(n => "&mask.fieldPaths=" + n).join(""), { cache: "no-store" });
+  if (r.status === 404) return {};
+  if (!r.ok) throw new Error("http " + r.status);
+  return (await r.json()).fields || {};
+}
+const sv = (f, k) => (f[k] && f[k].stringValue) || "";
+
+const small = getFields(["value", "font", "updatedAt", "updatedByName", "fileName", "fileLink"]).then((f) => {
+  if (flags.sdk) return;
+  state.value = sv(f, "value"); state.font = sv(f, "font"); state.by = sv(f, "updatedByName");
+  state.fileName = sv(f, "fileName"); state.fileLink = sv(f, "fileLink");
+  state.t = f.updatedAt && f.updatedAt.timestampValue ? Date.parse(f.updatedAt.timestampValue) : 0;
+  flags.small = true; paint(); maybeShow();
 });
+const heavy = getFields(["image", "fileData"]).then((f) => {
+  if (flags.sdk) return;
+  state.image = sv(f, "image"); state.fileData = sv(f, "fileData");
+  flags.media = true; paint(); maybeShow();
+  if (flags.small) saveCache();
+});
+
+/* 3. Then switch on live updates (loads the Firebase library after the page is already showing) */
+async function startLive() {
+  try {
+    const [{ initializeApp }, { getFirestore, doc, onSnapshot }] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js")
+    ]);
+    onSnapshot(doc(getFirestore(initializeApp(cfg)), "display", "current"), (snap) => {
+      const d = snap.data() || {};
+      state.value = d.value || ""; state.image = d.image || ""; state.font = d.font || "";
+      state.fileData = d.fileData || ""; state.fileName = d.fileName || ""; state.fileLink = d.fileLink || "";
+      state.by = d.updatedByName || ""; state.t = d.updatedAt && d.updatedAt.toMillis ? d.updatedAt.toMillis() : 0;
+      state.live = true; flags.sdk = true;
+      paint(); showBoard(); saveCache();
+    }, () => {
+      state.live = false; paint();
+      statusEl.textContent = "Can't reach the server. Check your connection.";
+      showBoard();
+    });
+  } catch (e) {
+    statusEl.textContent = "Can't reach the server. Check your connection.";
+    showBoard();
+  }
+}
+Promise.allSettled([small, heavy]).then(startLive);
 </script>
 </body>
 </html>
